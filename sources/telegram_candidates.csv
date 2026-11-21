@@ -1,0 +1,77 @@
+verdict,quota_guess,handle,url,title,subscribers,posts_14d,last_post,seller_share,core_share,buyer_share,ads_share,pain_share_posts,comments_available,comments_sampled,pain_share_comments,depth,found_via,mentioned_by,reason,status
+recommend,core,namarketplacewithleo,https://t.me/s/namarketplacewithleo,На маркетплейсах c Лео Шевченко ️,86700,17,2026-11-20T15:40:36+00:00,0.82,0.75,0.0,0.0,0.75,True,47,0.34,0,seed,0,"82% постов про продажи; открыты комментарии, 34% с маркерами проблем",ok
+recommend,explore,yandex,https://t.me/s/yandex,Яндекс,591000,6,2026-11-20T13:37:00+00:00,0.29,0.0,0.0,0.0,0.5,True,48,0.5,1,market_marketplace,1,"28% постов про продажи; открыты комментарии, 50% с маркерами проблем",ok
+recommend,explore,pro_analitika_dari,https://t.me/s/pro_analitika_dari,PROстая аналитика с Дари + ИИ,785,13,2026-11-20T22:21:43+00:00,0.25,0.11,0.05,0.0,0.63,True,3,0.33,1,marketplace_hogwarts,1,"25% постов про продажи; открыты комментарии, 33% с маркерами проблем",ok
+recommend,explore,shakinru,https://t.me/s/shakinru,SEO канал Михаила Шакина,12000,14,2026-11-19T15:04:58+00:00,0.27,0.0,0.0,0.0,0.86,False,0,0.0,1,thepartnerkin_market,1,27% постов про продажи,ok
+recommend,core,marketplace_hogwarts,https://t.me/s/marketplace_hogwarts,Хогвартс маркетплейсов,57600,11,2026-11-20T07:12:29+00:00,0.75,0.67,0.0,0.0,0.4,True,50,0.44,0,seed,1,"75% постов про продажи; открыты комментарии, 44% с маркерами проблем",ok
+recommend,core,ozonmarketplace,https://t.me/s/ozonmarketplace,Ozon Marketplace,110000,11,2026-11-20T08:02:13+00:00,0.92,0.82,0.09,0.0,0.36,True,51,0.47,0,seed,1,"92% постов про продажи; открыты комментарии, 47% с маркерами проблем",ok
+recommend,core,wbsellerofficial,https://t.me/s/wbsellerofficial,WB Партнёры,178000,20,2026-11-20T14:29:01+00:00,1.0,1.0,0.18,0.0,0.35,True,20,0.45,0,seed,1,"100% постов про продажи; открыты комментарии, 45% с маркерами проблем",ok
+recommend,core,seller_den,https://t.me/s/seller_den,SellerDen - логово продавцов маркетплейсов. Официальный канал проекта SellerDen.ru,6600,20,2026-11-20T17:47:48+00:00,1.0,1.0,0.06,0.0,0.25,True,2,0.5,0,seed,0,"100% постов про продажи; открыты комментарии, 50% с маркерами проблем",ok
+recommend,core,damu_su,https://t.me/s/damu_su,Damu,66,3,2026-11-11T15:39:17+00:00,1.0,0.5,0.0,0.0,0.75,False,0,0.0,1,wildberries_marketplace,1,100% постов про продажи,ok
+recommend,core,wildbox_news,https://t.me/s/wildbox_news,Wildbox.News,85600,3,2026-11-15T20:02:09+00:00,0.93,0.86,0.36,0.0,0.29,True,31,0.45,0,seed,0,"93% постов про продажи; открыты комментарии, 45% с маркерами проблем",ok
+recommend,core,market_marketplace,https://t.me/s/market_marketplace,Яндекс Маркет для продавцов,37400,6,2026-11-19T14:55:35+00:00,0.94,0.59,0.18,0.0,0.18,True,24,0.54,0,seed,1,"94% постов про продажи; открыты комментарии, 54% с маркерами проблем",ok
+recommend,core,selsup_ru,https://t.me/s/selsup_ru,SelSup пашет - план продаж выполняется,1510,18,2026-11-17T09:24:48+00:00,0.9,0.6,0.0,0.0,0.6,False,0,0.0,0,seed,0,90% постов про продажи,ok
+recommend,core,ozonapvz,https://t.me/s/ozonapvz,Ozon и партнёры ПВЗ,66900,10,2026-11-20T14:21:38+00:00,0.92,0.58,0.08,0.0,0.58,False,0,0.0,0,seed,0,92% постов про продажи,ok
+recommend,explore,thepartnerkin_market,https://t.me/s/thepartnerkin_market,"Маркетплейсы | Wildberries, Ozon, Яндекс.Маркет [Партнеркин]",1990,1,2026-11-11T13:01:02+00:00,0.5,0.21,0.11,0.0,0.58,False,0,0.0,0,seed,0,50% постов про продажи,ok
+recommend,explore,wildo_blog,https://t.me/s/wildo_blog,"Wildo | Арбитраж, как он есть",8510,2,2026-11-20T10:41:03+00:00,0.47,0.11,0.0,0.0,0.56,False,0,0.0,1,thepartnerkin_market,1,47% постов про продажи,ok
+recommend,core,marketplace_biz,https://t.me/s/marketplace_biz,Marketplace_biz,11500,20,2026-11-20T17:30:00+00:00,0.9,0.85,0.1,0.0,0.55,True,3,0.0,0,seed,0,"90% постов про продажи; открыты комментарии, 0% с маркерами проблем",ok
+recommend,core,mpgo_ru,https://t.me/s/mpgo_ru,MPGO,80200,16,2026-11-20T16:03:02+00:00,0.82,0.56,0.12,0.0,0.19,True,6,0.33,0,seed,1,"82% постов про продажи; открыты комментарии, 33% с маркерами проблем",ok
+recommend,core,oborotru,https://t.me/s/oborotru,"Oborot.ru — об электронной торговле для интернет-магазинов, ритейлеров, селлеров",8760,18,2026-11-20T13:32:14+00:00,0.84,0.61,0.11,0.06,0.44,False,0,0.0,0,seed,1,84% постов про продажи,ok
+recommend,explore,wbsharks,https://t.me/s/wbsharks,Иван Куриленко (Акулы Wildberries и Ozon),71500,20,2026-11-20T13:56:07+00:00,0.28,0.24,0.12,0.0,0.41,False,0,0.0,0,seed,0,28% постов про продажи,ok
+recommend,core,sellercowff,https://t.me/s/sellercowff,🐮SellerCow - фулфилмент со складом в Казани.,1450,15,2026-11-20T09:00:13+00:00,1.0,0.85,0.05,0.0,0.3,False,0,0.0,1,seller_den,1,100% постов про продажи,ok
+recommend,core,uniseller_io,https://t.me/s/uniseller_io,Uniseller.io | Маркетплейсы,562,20,2026-11-18T07:00:11+00:00,1.0,0.9,0.1,0.0,0.3,False,0,0.0,0,seed,0,100% постов про продажи,ok
+maybe,core,aliance_wb,https://t.me/s/aliance_wb,Альянс продвижение,3510,7,2026-11-20T12:49:02+00:00,0.62,0.55,0.25,0.0,0.25,True,4,0.0,1,wildberries_marketplace,1,"62% постов про продажи; открыты комментарии, 0% с маркерами проблем",ok
+maybe,explore,zakazyffmsk,https://t.me/s/zakazyffmsk,Заказы поставок для ПФЦ,198,7,2026-11-19T12:32:01+00:00,0.81,0.1,0.0,0.0,0.25,False,0,0.0,1,marketplace_hogwarts,1,81% постов про продажи,ok
+maybe,core,marketplace_top,https://t.me/s/marketplace_top,Продажи на маркетплейсах от SellerFox,3280,20,2026-11-20T14:01:04+00:00,0.9,0.75,0.2,0.0,0.2,False,0,0.0,0,seed,3,90% постов про продажи,ok
+maybe,core,wb_api_notifications,https://t.me/s/wb_api_notifications,ВБ Интеграция | WB API,9490,8,2026-11-19T09:52:33+00:00,1.0,1.0,0.0,0.0,0.15,False,0,0.0,0,seed,0,100% постов про продажи,ok
+maybe,core,wildberries_marketplace,https://t.me/s/wildberries_marketplace,КАНАЛ поставщиков Wildberries - Альянс,9180,6,2026-11-20T12:49:13+00:00,0.81,0.75,0.3,0.0,0.15,True,2,0.0,0,seed,0,"81% постов про продажи; открыты комментарии, 0% с маркерами проблем",ok
+maybe,core,ecom_startup,https://t.me/s/ecom_startup,Типичный ВБшник,555,20,2026-11-20T15:00:17+00:00,1.0,1.0,0.0,0.05,0.15,False,0,0.0,1,marketplace_top,1,100% постов про продажи,ok
+maybe,explore,ecomfuture,https://t.me/s/ecomfuture,ECOM.Future,107,1,2026-11-19T10:58:55+00:00,0.48,0.1,0.0,0.0,0.05,False,0,0.0,1,oborotru,1,48% постов про продажи,ok
+maybe,core,russian_ecom,https://t.me/s/russian_ecom,Я другое заказывал,81000,15,2026-11-20T21:54:41+00:00,0.44,0.33,0.07,0.0,0.0,False,0,0.0,0,seed,0,44% постов про продажи,ok
+maybe,core,rwb_press_service,https://t.me/s/rwb_press_service,Пресс-служба RWB | Wildberries | Russ,24700,13,2026-11-18T06:30:23+00:00,1.0,1.0,0.12,0.0,0.0,False,0,0.0,1,"uniseller_io,wildbox_news",2,100% постов про продажи,ok
+maybe,core,media_rwb,https://t.me/s/media_rwb,RWB Медиа,11100,4,2026-11-20T11:22:36+00:00,1.0,1.0,0.0,0.0,0.0,False,0,0.0,1,wbsellerofficial,1,100% постов про продажи,ok
+reject,core,ya_seller,https://t.me/s/ya_seller,"Мама, я селлер",2680,0,2026-11-02T14:59:56+00:00,0.69,0.75,0.08,0.0,0.75,True,9,0.22,0,seed,0,нет постов за 14 дней,ok
+reject,explore,bloggers_mama,https://t.me/s/bloggers_mama,Мамка блогеров,20000,15,2026-11-20T18:14:39+00:00,0.06,0.0,0.0,0.0,0.53,True,1,0.0,1,ya_seller,1,мало постов про продажи/бизнес,ok
+reject,explore,buhru,https://t.me/s/buhru,"Бухучет, налоги, 1С",35100,20,2026-11-20T15:00:42+00:00,0.24,0.1,0.0,0.0,0.3,False,0,0.0,0,seed,0,мало постов про продажи/бизнес,ok
+reject,explore,retailrus,https://t.me/s/retailrus,Русский ритейл и бизнес,279000,17,2026-11-20T21:28:54+00:00,0.22,0.06,0.0,0.0,0.12,False,0,0.0,0,seed,0,мало постов про продажи/бизнес,ok
+reject,core,marketplace2ru,https://t.me/s/marketplace2ru,wildberriesmpch,1060,2,2026-11-20T09:30:22+00:00,0.95,0.75,0.7,0.0,0.05,False,0,0.0,0,seed,0,похоже на канал для покупателей (скидки/находки),ok
+reject,explore,gmail,https://t.me/s/gmail,Gmail #77 (2),8080,0,2026-10-02T06:53:33+00:00,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wblogistics,1,нет постов за 14 дней,ok
+reject,core,wbstatpro,https://t.me/s/wbstatpro,Складчина,192,0,2025-09-16T10:24:29+00:00,0.67,0.5,0.33,0.0,0.0,False,0,0.0,0,seed,0,нет постов за 14 дней,ok
+reject,explore,wildberries_sellers,https://t.me/s/wildberries_sellers,Wb-sellers,39,0,2024-01-12T06:28:48+00:00,0.25,0.25,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет постов за 14 дней,ok
+reject,explore,wblogistics,https://t.me/s/wblogistics,Wildberries Уфа-Казань,22,0,2021-10-22T07:08:41+00:00,0.58,0.22,0.06,0.0,0.0,False,0,0.0,0,seed,0,нет постов за 14 дней,ok
+reject,explore,cheftech,https://t.me/s/cheftech,cheftech,2,2,2026-11-18T19:11:01+00:00,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wildberries_marketplace,2,мало постов про продажи/бизнес,ok
+reject,,wbsellers,https://t.me/s/wbsellers,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,sellers_wb_news,https://t.me/s/sellers_wb_news,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,wbcontent,https://t.me/s/wbcontent,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,wbtech,https://t.me/s/wbtech,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,wildberries_support,https://t.me/s/wildberries_support,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,wildberries_pro,https://t.me/s/wildberries_pro,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,ozon_pro,https://t.me/s/ozon_pro,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,gildia_marketplace,https://t.me/s/gildia_marketplace,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,marketplace_pro,https://t.me/s/marketplace_pro,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,wb_ozon_marketplace,https://t.me/s/wb_ozon_marketplace,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,tovarochka_opt,https://t.me/s/tovarochka_opt,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,cdek_busines,https://t.me/s/cdek_busines,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,0,seed,0,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,marsminis,https://t.me/s/marsminis,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wildberries_sellers,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,unisellerio,https://t.me/s/unisellerio,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,uniseller_io,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,adapter_veb,https://t.me/s/adapter_veb,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,ya_seller,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,zinaidaaibot,https://t.me/s/zinaidaaibot,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,ya_seller,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,adapter_mp,https://t.me/s/adapter_mp,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,ya_seller,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,sellertrends_bot,https://t.me/s/sellertrends_bot,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_biz,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,kirill_mphelp_club,https://t.me/s/kirill_mphelp_club,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wbstatpro,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,mphelp_otziv,https://t.me/s/mphelp_otziv,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wbstatpro,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,nikolai_mphelp,https://t.me/s/nikolai_mphelp,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wbstatpro,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,haochinagoods,https://t.me/s/haochinagoods,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wildberries_marketplace,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,fio25,https://t.me/s/fio25,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wildberries_marketplace,2,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,haochinagoodsres,https://t.me/s/haochinagoodsres,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,wildberries_marketplace,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,tani2122,https://t.me/s/tani2122,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,janemarketplace,https://t.me/s/janemarketplace,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,2,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,mbytdaev,https://t.me/s/mbytdaev,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,akozukov,https://t.me/s/akozukov,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,bobclouse13,https://t.me/s/bobclouse13,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,victoriya_van,https://t.me/s/victoriya_van,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,vikachichivika,https://t.me/s/vikachichivika,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,ksponom,https://t.me/s/ksponom,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,marketplace_hogwarts,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,nakievvadim,https://t.me/s/nakievvadim,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,thepartnerkin_market,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,vmv31,https://t.me/s/vmv31,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,thepartnerkin_market,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)
+reject,,leena_yt,https://t.me/s/leena_yt,,,0,,0.0,0.0,0.0,0.0,0.0,False,0,0.0,1,thepartnerkin_market,1,нет веб-превью (закрытый/не канал),нет веб-превью (закрытый/не канал)

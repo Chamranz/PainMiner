@@ -1,0 +1,42 @@
+name: painminer
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: painminer
+      POSTGRES_USER: painminer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PUBLISH_PORT:-55433}:5432"   # local access only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U painminer -d painminer"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=16MB"]
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "painminer db-upgrade && painminer worker"]
+    volumes:
+      - ./config:/app/config:ro
+      - ./sources:/app/sources:ro
+      - ./imports:/app/imports:ro
+      - ./prompts:/app/prompts:ro
+    ports:
+      - "127.0.0.1:${METRICS_PUBLISH_PORT:-9108}:9108"   # Prometheus /metrics
+
+volumes:
+  pgdata:

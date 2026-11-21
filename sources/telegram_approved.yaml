@@ -1,0 +1,23 @@
+# Channels approved by the owner for regular collection (telegram_web collector).
+# Approved 2026-11-21: the full shortlist from telegram_proposed.yaml.
+# Format:
+#   channels:
+#     - handle: wbsellerofficial
+#       quota: core        # core | explore
+channels:
+  # core: official marketplace channels with open comments (main source of complaints)
+  - {handle: wbsellerofficial, quota: core}        # WB Партнёры, 178K, comments, 45% pain markers
+  - {handle: ozonmarketplace, quota: core}         # Ozon Marketplace, 110K, comments, 47%
+  - {handle: market_marketplace, quota: core}      # Яндекс Маркет для продавцов, 37K, comments, 54%
+  # core: seller communities / authors with comments
+  - {handle: namarketplacewithleo, quota: core}    # 86.7K, comments, 34%
+  - {handle: marketplace_hogwarts, quota: core}    # 57.6K, comments, 44%
+  - {handle: wildbox_news, quota: core}            # 85.6K, comments, 45%
+  - {handle: mpgo_ru, quota: core}                 # 80K, comments
+  - {handle: seller_den, quota: core}              # 6.6K, comments
+  - {handle: marketplace_biz, quota: core}         # 11.5K
+  - {handle: wbsharks, quota: core}                # 71.5K
+  - {handle: oborotru, quota: core}                # e-commerce news, 8.8K
+  - {handle: wb_api_notifications, quota: core}    # WB API changes (integrator pains)
+  # explore
+  - {handle: ozonapvz, quota: explore}             # Ozon pickup-point owners (small offline business), 67K

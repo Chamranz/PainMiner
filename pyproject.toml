@@ -1,0 +1,55 @@
+[project]
+name = "painminer"
+version = "0.1.0"
+description = "Pain Miner: mines recurring paid-for pains from public RU sources"
+authors = [
+    { name = "Chamran", email = "kamran@kurbanov.me" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "apscheduler>=3.10,<4",
+    "httpx>=0.28.1",
+    "natasha>=1.6.0",
+    "openai>=3.57.0",
+    "pgvector>=0.5.1",
+    "prometheus-client>=0.26.0",
+    "protego>=0.7.0",
+    "psycopg[binary]>=3.3.8",
+    "pydantic>=2.14.2",
+    "pydantic-settings>=2.16.2",
+    "pyyaml>=6.0.3",
+    "selectolax>=1.0.2",
+    "sqlalchemy>=2.0",
+    "structlog>=26.1.0",
+    "typer>=0.27.3",
+]
+
+[project.scripts]
+painminer = "painminer.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1.post1",
+    "respx>=0.23.1",
+    "ruff>=0.17.3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["db: needs Postgres (TEST_DATABASE_URL)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "UP046"]  # typer.Option defaults are idiomatic; Generic[T] kept for clarity
