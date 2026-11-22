@@ -2,6 +2,10 @@
 timezone: Europe/Moscow
 collect_cron: "0 4 * * *"      # daily collection, MSK
 process_cron: "0 6 * * *"      # daily prefilter -> LLM filter -> extract, MSK
+cluster_cron: "30 6 * * *"     # daily embeddings -> clusters -> pain cards, MSK
+score_cron: "0 7 * * *"        # daily enrichment -> scoring -> evidence checks, MSK
+journal_cron: "30 7 * * *"     # daily farm metrics -> keep/kill recommendations, MSK
+report_cron: "0 9 * * 1"       # weekly report, Monday 09:00 MSK
 metrics_port: 9108
 
 http:
@@ -78,6 +82,13 @@ llm:
       thinking: false
       max_input_chars: 1500
       max_tokens: 900
+    synthesize:
+      prompt: synthesize/v1
+      budget_group: synth_score
+      # JSON naming must be reliable; reasoning mode can return empty content on AITunnel.
+      thinking: false
+      max_input_chars: 6000
+      max_tokens: 1500
 
 prefilter:
   min_chars: 25
@@ -102,6 +113,57 @@ prefilter:
       'автоматиз|\bбот|парс|скрипт|интеграц|\bapi\b|выгрузк|таблиц|отч[её]т|расч[её]т|калькулятор|excel|google|crm|1с|битрикс|аналитик|мониторинг|юнит|остатк|поставк': 2.0
       '\bwb\b|\bвб\b|wildberries|ozon|озон|маркетплейс|селлер|карточк': 1.0
       'логотип|монтаж|видео|рилс|reels|озвучк|перевод|стать[иья]|копирайт|рерайт|фотосесс|баннер|дизайн сайта|лендинг|тату|иллюстрац|smm|таргет': -1.5
+
+cluster:
+  embedding_model: "intfloat/multilingual-e5-large"
+  embedding_dim: 1024
+  batch_size: 32
+  max_text_chars: 1500
+  min_cluster_size: 5
+  min_samples: 2
+  cosine_threshold: 0.82
+  representative_docs: 12
+  dedupe_similarity: 0.90
+  new_signal_min_size: 10
+  cache_dir: "models_cache"
+
+# External providers are optional. With no credentials the service honestly reports
+# "no data" and scores demand/competition as 0 instead of inventing numbers.
+enrich:
+  wordstat:
+    provider: none              # none | csv | yandex_cloud
+    csv_dir: "imports/wordstat"
+    cache_ttl_days: 30
+    endpoint: ""
+    api_key_env: "YANDEX_CLOUD_API_KEY"
+    folder_id_env: "YANDEX_CLOUD_FOLDER_ID"
+  competitors:
+    provider: none              # none | csv | yandex_cloud
+    csv_dir: "imports/competitors"
+    cache_ttl_days: 30
+    endpoint: ""
+    api_key_env: "YANDEX_CLOUD_API_KEY"
+    folder_id_env: "YANDEX_CLOUD_FOLDER_ID"
+
+scoring:
+  weights:
+    recurrence: 0.15
+    money: 0.25
+    demand: 0.15
+    competition_inv: 0.10
+    buildability: 0.15
+    niche_fit: 0.05
+    economics: 0.15
+  default_price_rub: 490
+  assumptions:
+    ctr: 0.03
+    paid_conversion: 0.02
+    payback_days: 30
+    infra_cost_rub_month: 500
+    acquiring_fee: 0.03
+  min_evidence: 1
+  min_total_for_top: 3.0
+  min_demand_monthly: 100
 
 sources:
   fl_ru:

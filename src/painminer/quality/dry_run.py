@@ -68,7 +68,7 @@ def dry_run(engine: Engine, cfg: AppConfig, days: int = 7, extra_docs_per_day: d
     since = now - timedelta(days=days)
     with session_scope(engine) as s:
         docs = s.execute(select(Document.source, Document.kind, Document.title_anon, Document.text_anon,
-                                Document.lang, Document.collected_at)
+                                Document.lang, Document.collected_at, Document.published_at)
                          .where(Document.collected_at >= since, Document.text_anon.is_not(None))).all()
         labels = dict(s.execute(select(DocLabel.label, func.count()).where(DocLabel.stage == "llm_filter",
                                                                            DocLabel.label.in_(["pain", "not_pain"]))
@@ -80,7 +80,12 @@ def dry_run(engine: Engine, cfg: AppConfig, days: int = 7, extra_docs_per_day: d
         assumptions.append("объём: фикстуры, 1 день")
     else:
         items = [(d.source, d.kind, f"{d.title_anon or ''}\n{d.text_anon}") for d in docs]
-        span = max(1.0, min(days, (now - min((d.collected_at for d in docs), default=now)).total_seconds() / 86400))
+        # Backfilled documents are collected today but published over weeks. Using
+        # published_at gives a realistic steady-state daily rate instead of a 30x spike.
+        oldest = min((d.published_at for d in docs), default=now)
+        # Cap at the 30-day backfill window: a few very old posts must not dilute the rate.
+        span = max(1.0, min(30.0, (now - oldest).total_seconds() / 86400))
+        assumptions.append(f"объём: по published_at за {span:.1f} дн. (окно бэкфилла ≤ 30 дн.)")
     per_source: dict[str, float] = {}
     for src, _, _ in items:
         per_source[src] = per_source.get(src, 0) + 1 / span
@@ -124,6 +129,19 @@ def dry_run(engine: Engine, cfg: AppConfig, days: int = 7, extra_docs_per_day: d
         "extract": {"calls": round(week_pain), "texts": round(week_pain), "rub": round(rub(e_in, e_out), 2),
                     "cap": cfg.llm.weekly_budget_rub * cfg.llm.budget_shares.get("extract", 0)},
     }
+    st = cfg.llm.tasks.get("synthesize")
+    if st is not None:
+        clusters = max(1, math.ceil(week_pain / max(1, cfg.cluster.min_cluster_size)))
+        s_sys = len(load_prompt(st.prompt).system) + len(load_prompt(st.prompt).user_template)
+        s_in = clusters * _tokens(s_sys + cfg.cluster.representative_docs
+                                  * min(avg_chars_pass, st.max_input_chars) + 200)
+        s_out = clusters * 600
+        weekly["synthesize"] = {
+            "calls": clusters, "texts": round(week_pain), "rub": round(rub(s_in, s_out), 2),
+            "cap": cfg.llm.weekly_budget_rub * cfg.llm.budget_shares.get("synth_score", 0),
+        }
+        assumptions.append(f"кластеров: {clusters} (min_cluster_size={cfg.cluster.min_cluster_size}), "
+                           "синтез по representative_docs на кластер")
     total = sum(v["rub"] for v in weekly.values())
     rep = DryRunReport(days_observed=round(span, 2), docs_per_day={k: round(v, 1) for k, v in per_source.items()},
                        prefilter_pass_rate=round(pass_rate, 3), pain_rate=round(pain_rate, 3),

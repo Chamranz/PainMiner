@@ -78,7 +78,10 @@ class BudgetGuard:
         with self._lock:
             st = self.status(group)
             reserved = self._reserved.get(group, 0.0)
-            total_spent = sum(self.store.spent(week_key(self._now()), g) for g in self.cfg.budget_shares)
+            # Every configured task group counts toward the hard weekly cap, even if a
+            # group has no explicit share in budget_shares.
+            groups = set(self.cfg.budget_shares) | {t.budget_group for t in self.cfg.tasks.values()}
+            total_spent = sum(self.store.spent(week_key(self._now()), g) for g in groups)
             if total_spent + sum(self._reserved.values()) + amount > self.cfg.weekly_budget_rub:
                 raise BudgetExhausted("total", "week", self.cfg.weekly_budget_rub - total_spent, amount)
             if st["remaining_week"] - reserved < amount:

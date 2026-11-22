@@ -4,8 +4,8 @@ Revision ID: 2bfb8987ba69
 Revises: 24e762d5f689
 Create Date: 2026-11-21 02:21:14.199780
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = '2bfb8987ba69'

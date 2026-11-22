@@ -75,6 +75,11 @@ def db_engine():
 def clean_db(db_engine):
     from sqlalchemy import text
 
+    tables = (
+        "decisions, experiment_metrics, experiments, reports, pain_cards, cluster_members, pain_clusters, "
+        "embeddings, calibration_runs, enrichment_cache, doc_labels, pain_signals, golden_labels, llm_calls, "
+        "llm_cache, documents, sources, runs, tg_channels"
+    )
     with db_engine.begin() as c:
-        c.execute(text("truncate documents, sources, runs, tg_channels restart identity cascade"))
+        c.execute(text(f"truncate {tables} restart identity cascade"))
     return db_engine

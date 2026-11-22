@@ -98,6 +98,119 @@ def process(
 
 
 @app.command()
+def cluster(
+    limit: int = typer.Option(5000, help="max new pain documents to cluster"),
+    no_llm: bool = typer.Option(False, "--no-llm", help="skip LLM naming (fallback titles)"),
+) -> None:
+    """Embed new pain signals, cluster them, dedupe and create pain cards (M3)."""
+    import json
+
+    from painminer.cluster.run import run_clustering
+    from painminer.db.session import get_engine
+    from painminer.pipeline.process import build_client
+
+    cfg = load_config()
+    engine = get_engine()
+
+    async def go():
+        client = None
+        if not no_llm:
+            client, _ = build_client(cfg, engine)
+        try:
+            return await run_clustering(cfg, engine=engine, client=client, limit=limit)
+        finally:
+            if client is not None:
+                await client.aclose()
+
+    typer.echo(json.dumps(asyncio.run(go()), ensure_ascii=False, indent=2, default=str))
+
+
+@app.command()
+def score(limit: int = typer.Option(200, help="max pain cards to score")) -> None:
+    """Enrich and score pain cards with evidence checks and stoppers (M4)."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.score.run import run_scoring
+
+    stats = run_scoring(load_config(), engine=get_engine(), limit=limit)
+    typer.echo(json.dumps(stats, ensure_ascii=False, indent=2, default=str))
+
+
+@app.command()
+def calibrate(
+    min_tests: int = typer.Option(10, help="completed tests needed before recalibration"),
+    apply: bool = typer.Option(True, help="store the new weights in calibration_runs"),
+) -> None:
+    """Recalibrate scoring weights from keep/kill outcomes (M6)."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.score.calibrate import recalibrate
+
+    res = recalibrate(get_engine(), load_config(), min_tests=min_tests, apply=apply)
+    typer.echo(json.dumps(res.__dict__, ensure_ascii=False, indent=2, default=str))
+
+
+@app.command()
+def report(
+    week: str = typer.Option(None, help="ISO week, e.g. 2026-W47"),
+    send: bool = typer.Option(False, "--send", help="send to Telegram (otherwise print only)"),
+) -> None:
+    """Build the weekly Markdown report and optionally send it to Telegram (M5)."""
+    import json
+
+    from painminer.report.run import run_weekly_report
+
+    res = run_weekly_report(load_config(), dry_run=not send, week=week)
+    typer.echo(json.dumps(res, ensure_ascii=False, indent=2, default=str))
+
+
+@app.command()
+def bot() -> None:
+    """Run the Telegram long-polling bot with decision buttons (M5)."""
+    from painminer.bot import run_bot
+
+    run_bot(load_config())
+
+
+@app.command()
+def journal() -> None:
+    """Pull farm metrics from Prometheus and recommend keep/kill (M6)."""
+    import json
+
+    from painminer.farm.journal import journal_summary, run_journal
+
+    res = run_journal(load_config())
+    typer.echo(journal_summary(res))
+    typer.echo(json.dumps(res, ensure_ascii=False, indent=2, default=str))
+
+
+@app.command()
+def retro() -> None:
+    """Monthly niche-ring retro: stay or move to the next ring (M6)."""
+    import json
+
+    from painminer.farm.rings import retro as run_retro
+
+    typer.echo(json.dumps(run_retro(), ensure_ascii=False, indent=2, default=str))
+
+
+@app.command()
+def brief(
+    pain_id: str = typer.Argument(..., help="pain card id, e.g. pain_2026_11_0042"),
+    force: bool = typer.Option(False, help="regenerate even if the folder or decision exists"),
+) -> None:
+    """Generate ~/Business/<slug>/BRIEF.md for Claude Code (M6)."""
+    import json
+
+    from painminer.spec.brief import generate_brief
+
+    res = generate_brief(load_config(), None, pain_id, force=force)
+    typer.echo(json.dumps(res, ensure_ascii=False, indent=2, default=str))
+
+
+@app.command()
 def budget() -> None:
     """Show this week's LLM spend per budget group."""
     from painminer.db.session import get_engine

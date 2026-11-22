@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote_plus
 
 import yaml
@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     qwen_token: SecretStr = SecretStr("")
     qwen_base_url: str = ""
     qwen_model: str = ""
+
+    telegram_bot_token: SecretStr = SecretStr("")
+    telegram_chat_id: str = ""
+    telegram_admin_ids: str = ""
 
     @property
     def database_url(self) -> str:
@@ -129,10 +133,88 @@ class PrefilterConfig(BaseModel):
     kind_markers: dict[str, dict[str, float]] = Field(default_factory=dict)
 
 
+class ClusterConfig(BaseModel):
+    """Local embeddings and clustering. Embeddings never spend the LLM budget."""
+
+    embedding_model: str = "intfloat/multilingual-e5-large"
+    embedding_dim: int = 1024
+    batch_size: int = 32
+    max_text_chars: int = 1500
+    min_cluster_size: int = 5
+    min_samples: int = 2
+    cosine_threshold: float = 0.82  # greedy fallback when HDBSCAN is unavailable/too small
+    representative_docs: int = 12
+    dedupe_similarity: float = 0.90
+    new_signal_min_size: int = 10
+    cache_dir: str = "models_cache"
+
+
+class WordstatConfig(BaseModel):
+    provider: Literal["none", "csv", "yandex_cloud"] = "none"
+    csv_dir: str = "imports/wordstat"
+    cache_ttl_days: int = 30
+    endpoint: str = ""
+    api_key_env: str = "YANDEX_CLOUD_API_KEY"
+    folder_id_env: str = "YANDEX_CLOUD_FOLDER_ID"
+
+
+class CompetitorsConfig(BaseModel):
+    provider: Literal["none", "csv", "yandex_cloud"] = "none"
+    csv_dir: str = "imports/competitors"
+    cache_ttl_days: int = 30
+    endpoint: str = ""
+    api_key_env: str = "YANDEX_CLOUD_API_KEY"
+    folder_id_env: str = "YANDEX_CLOUD_FOLDER_ID"
+
+
+class EnrichConfig(BaseModel):
+    wordstat: WordstatConfig = Field(default_factory=WordstatConfig)
+    competitors: CompetitorsConfig = Field(default_factory=CompetitorsConfig)
+
+
+class ScoringWeights(BaseModel):
+    recurrence: float = 0.15
+    money: float = 0.25
+    demand: float = 0.15
+    competition_inv: float = 0.10
+    buildability: float = 0.15
+    niche_fit: float = 0.05
+    economics: float = 0.15
+
+    def normalized(self) -> dict[str, float]:
+        raw = self.model_dump()
+        total = sum(raw.values())
+        return {k: v / total for k, v in raw.items()} if total else raw
+
+
+class ScoringAssumptions(BaseModel):
+    ctr: float = 0.03
+    paid_conversion: float = 0.02
+    payback_days: int = 30
+    infra_cost_rub_month: float = 500.0
+    acquiring_fee: float = 0.03
+
+
+class ScoringConfig(BaseModel):
+    weights: ScoringWeights = Field(default_factory=ScoringWeights)
+    default_price_rub: int = 490
+    assumptions: ScoringAssumptions = Field(default_factory=ScoringAssumptions)
+    min_evidence: int = 1
+    min_total_for_top: float = 3.0
+    min_demand_monthly: int = 100
+    # A one-time MVP price outside this range is treated as an LLM mistake (e.g. a loss).
+    min_price_hypothesis_rub: int = 100
+    max_price_hypothesis_rub: int = 50_000
+
+
 class AppConfig(BaseModel):
     timezone: str = "Europe/Moscow"
     collect_cron: str = "0 4 * * *"
     process_cron: str = "0 6 * * *"
+    cluster_cron: str = "30 6 * * *"
+    score_cron: str = "0 7 * * *"
+    journal_cron: str = "30 7 * * *"
+    report_cron: str = "0 9 * * 1"
     metrics_port: int = 9108
     http: HttpConfig = Field(default_factory=HttpConfig)
     anonymize: AnonymizeConfig = Field(default_factory=AnonymizeConfig)
@@ -140,6 +222,9 @@ class AppConfig(BaseModel):
     quota: QuotaConfig = Field(default_factory=QuotaConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     prefilter: PrefilterConfig = Field(default_factory=PrefilterConfig)
+    cluster: ClusterConfig = Field(default_factory=ClusterConfig)
+    enrich: EnrichConfig = Field(default_factory=EnrichConfig)
+    scoring: ScoringConfig = Field(default_factory=ScoringConfig)
     # Raw per-source sections; each collector validates its own section.
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
 

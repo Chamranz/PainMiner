@@ -26,6 +26,7 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
+      PAINMINER_BUSINESS_DIR: /business
     depends_on:
       postgres:
         condition: service_healthy
@@ -35,8 +36,39 @@ services:
       - ./sources:/app/sources:ro
       - ./imports:/app/imports:ro
       - ./prompts:/app/prompts:ro
+      - ./templates:/app/templates:ro
+      - ./reports:/app/reports
+      - ./models_cache:/app/models_cache
+      - ${BUSINESS_DIR:-../Business}:/business
     ports:
-      - "127.0.0.1:${METRICS_PUBLISH_PORT:-9108}:9108"   # Prometheus /metrics
+      - "127.0.0.1:${METRICS_PUBLISH_PORT:-9108}:9108"   # Prometheus /metrics and /health
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9108/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      PAINMINER_BUSINESS_DIR: /business
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["painminer", "bot"]
+    volumes:
+      - ./config:/app/config:ro
+      - ./sources:/app/sources:ro
+      - ./imports:/app/imports:ro
+      - ./prompts:/app/prompts:ro
+      - ./templates:/app/templates:ro
+      - ./reports:/app/reports
+      - ./models_cache:/app/models_cache
+      - ${BUSINESS_DIR:-../Business}:/business
 
 volumes:
   pgdata:

@@ -13,6 +13,7 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY config ./config
 COPY prompts ./prompts
+COPY templates ./templates
 RUN uv sync --frozen --no-dev
 
 RUN useradd --create-home --uid 1000 painminer

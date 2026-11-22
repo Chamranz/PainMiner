@@ -1,0 +1,33 @@
+# Farm portfolio configuration. Secrets stay in .env.
+business_dir: "~/Business"
+prometheus_url: ""              # e.g. http://wb-prometheus:9090; empty -> "no data"
+prometheus_timeout_s: 15
+max_active_experiments: 2       # how many services can be tested at once
+weekly_launch_capacity: 1       # how many new BRIEFs per week are realistic
+default_window_days: 14
+ring: 0                         # 0 = marketplaces core, 1 = other platforms, 2 = offline, 3 = freelancers
+
+# Per-service overrides. Unknown experiments use `defaults` below.
+defaults:
+  min_visits: 100
+  min_starts: 30
+  min_results_shown: 20
+  min_paywall_views: 10
+  min_pay_clicks: 3
+  min_paid: 1
+  min_revenue_rub: 490
+  max_cac_rub: 300
+  min_conversion_visit_to_paid: 0.01
+
+services: []
+# Example:
+# services:
+#   - slug: wb-risk-checker
+#     name: "WB Risk Checker"
+#     url: "http://wb-risk-checker:8080"
+#     prometheus_job: "wb-risk-checker"
+#     window_days: 14
+#     thresholds:
+#       min_visits: 100
+#       min_paid: 1
+#       min_revenue_rub: 490

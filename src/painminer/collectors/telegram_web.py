@@ -152,15 +152,18 @@ def parse_discussion(html: str) -> TgDiscussion:
         return disc
     m = re.search(r'"comments_cnt":(\d+)', html)
     disc.comments_count = int(m.group(1)) if m else None
-    for msg in tree.css(".tgme_widget_message[data-post-id]"):
+    for msg in tree.css(".tgme_widget_message[data-post-id], .tgme_widget_message[data-post]"):
         cid = msg.attributes.get("data-post-id") or ""
+        if not cid.isdigit():
+            # Some embed variants expose data-post="channel/<id>" instead.
+            cid = (msg.attributes.get("data-post") or "").rsplit("/", 1)[-1]
         if not cid.isdigit():
             continue
         bubble = msg.css_first(".tgme_widget_message_bubble")
         if bubble is None:
             continue
         text_node = None
-        for node in bubble.css(".js-message_text"):
+        for node in bubble.css(".js-message_text, .tgme_widget_message_text"):
             # skip quoted reply and reply template blocks
             parent_classes = ""
             p = node.parent
@@ -202,6 +205,10 @@ class TelegramWebConfig(SourceConfig):
     comments_limit: int = 50
     comment_recheck_after_days: int = 2  # second (final) comments pass for each post
     max_items_per_run: int = 5000
+    # Discussions are the expensive part (one request per post). Spread them over runs
+    # instead of trying to fetch every post in a single nightly job.
+    max_discussions_per_run: int = 50
+    max_posts_per_run: int = 2000
 
 
 def load_approved_channels(path: str) -> list[dict[str, Any]]:
@@ -256,8 +263,9 @@ class TelegramWebCollector(Collector):
                     break
                 before = page.before
 
-            for post in sorted(new_posts, key=lambda p: p.post_id):
-                if post.text:
+            new_posts = sorted(new_posts, key=lambda p: p.post_id)[: self.config.max_posts_per_run]
+            for post in new_posts:
+                if post.text and len(result.items) < self.config.max_items_per_run:
                     result.items.append(RawItem(
                         external_id=f"{handle}/{post.post_id}",
                         url=f"https://t.me/{handle}/{post.post_id}",
@@ -273,8 +281,9 @@ class TelegramWebCollector(Collector):
                                                   "passes": 0}
                 state["last_post_id"] = max(state["last_post_id"], post.post_id)
 
-            if self.config.comments:
-                await self._collect_comments(handle, quota, posts_state, now, result)
+            if self.config.comments and len(result.items) < self.config.max_items_per_run:
+                await self._collect_comments(handle, quota, posts_state, now, result,
+                                             limit=self.config.max_discussions_per_run)
 
             # forget posts whose comment window is closed
             state["posts"] = {k: v for k, v in posts_state.items() if v.get("passes", 0) < 2}
@@ -285,14 +294,22 @@ class TelegramWebCollector(Collector):
         return result
 
     async def _collect_comments(self, handle: str, quota: str | None, posts_state: dict[str, dict[str, Any]],
-                                now: datetime, result: CollectResult) -> None:
+                                now: datetime, result: CollectResult, limit: int | None = None) -> None:
         recheck = timedelta(days=self.config.comment_recheck_after_days)
-        for pid, st in sorted(posts_state.items(), key=lambda kv: int(kv[0])):
+        # Newest posts first: complaints under fresh posts are the most valuable signal.
+        due_posts = []
+        for pid, st in posts_state.items():
             age = now - datetime.fromisoformat(st["ts"])
             due = st.get("passes", 0) == 0 or (st.get("passes", 0) == 1 and age >= recheck)
-            if not due:
-                continue
-            disc = await self.fetch_discussion(handle, int(pid))
+            if due and st.get("passes", 0) < 2:
+                due_posts.append((int(pid), st))
+        due_posts.sort(key=lambda item: item[0], reverse=True)
+        if limit is not None:
+            due_posts = due_posts[:limit]
+        for pid, st in due_posts:
+            if len(result.items) >= self.config.max_items_per_run:
+                break
+            disc = await self.fetch_discussion(handle, pid)
             st["passes"] = st.get("passes", 0) + 1
             if not disc.available:
                 st["passes"] = 2
