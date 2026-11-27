@@ -23,6 +23,16 @@ from painminer.config import HttpConfig
 log = structlog.get_logger(__name__)
 
 CAPTCHA_MARKERS = ("g-recaptcha", "smartcaptcha", "cf-challenge", "challenge-platform", "ddos-guard")
+# Telegram web preview and discussion widgets. Only these hosts may use the proxy.
+TELEGRAM_HOSTS = ("t.me", "telegram.me")
+
+
+def telegram_mounts(proxy: str | None) -> dict[str, httpx.AsyncBaseTransport]:
+    """Proxy transports mounted for Telegram hosts only; all other hosts stay direct."""
+    if not proxy:
+        return {}
+    transport = httpx.AsyncHTTPTransport(proxy=proxy)
+    return {f"all://{host}": transport for host in TELEGRAM_HOSTS}
 
 
 class FetchError(Exception):
@@ -39,14 +49,20 @@ class SourceBlocked(Exception):
 
 class PoliteClient:
     def __init__(self, config: HttpConfig, *, user_agent: str | None = None,
-                 transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep):
+                 transport: httpx.AsyncBaseTransport | None = None,
+                 telegram_proxy: str | None = None, sleep=asyncio.sleep):
         self.config = config
         self.user_agent = user_agent or config.user_agent
+        self.telegram_proxy = telegram_proxy
         self._client = httpx.AsyncClient(
             headers={"User-Agent": self.user_agent, "Accept-Language": "ru,en;q=0.5"},
             timeout=config.timeout_s,
             follow_redirects=True,
             transport=transport,
+            mounts=telegram_mounts(telegram_proxy),
+            # Explicit proxy mounts only: a stray HTTP(S)_PROXY in the environment
+            # must not route Russian sources or the LLM provider through the VPS.
+            trust_env=False,
         )
         self._robots: dict[str, Protego | None] = {}
         self._robots_lock = asyncio.Lock()

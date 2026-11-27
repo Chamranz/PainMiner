@@ -54,6 +54,21 @@ def test_telegram_client_sends_message():
     client.close()
 
 
+def test_telegram_client_uses_explicit_proxy(monkeypatch):
+    captured = {}
+    real_client = httpx.Client
+
+    def fake_client(*args, **kwargs):
+        captured.update(kwargs)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", fake_client)
+    client = TelegramClient("token", "chat", proxy="http://127.0.0.1:3128")
+    assert captured["proxy"] == "http://127.0.0.1:3128"
+    assert captured["trust_env"] is False
+    client.close()
+
+
 def test_telegram_client_passes_parse_mode():
     seen = {}
 

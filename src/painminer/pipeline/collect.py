@@ -163,7 +163,8 @@ async def run_collect(cfg: AppConfig, only: list[str] | None = None, engine: Eng
     own_http = http is None
     if http is None:
         ua = cfg.http.user_agent + (f"; {settings.http_contact}" if settings.http_contact else "")
-        http = PoliteClient(cfg.http, user_agent=ua)
+        http = PoliteClient(cfg.http, user_agent=ua,
+                            telegram_proxy=settings.telegram_proxy.get_secret_value() or None)
     summary: dict[str, dict[str, Any]] = {}
     crashed: str | None = None
     try:

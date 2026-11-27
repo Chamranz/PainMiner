@@ -2,7 +2,13 @@ import httpx
 import pytest
 import respx
 
-from painminer.collectors.http import FetchError, PoliteClient, RobotsDisallowed, SourceBlocked
+from painminer.collectors.http import (
+    FetchError,
+    PoliteClient,
+    RobotsDisallowed,
+    SourceBlocked,
+    telegram_mounts,
+)
 from painminer.config import HttpConfig
 
 KWORK_ROBOTS = "User-agent: *\nDisallow: /*?page=\nDisallow: /search\n"
@@ -73,6 +79,13 @@ async def test_captcha_page_means_blocked():
     async with client() as http:
         with pytest.raises(SourceBlocked):
             await http.get("https://a.ru/p")
+
+
+def test_telegram_mounts_cover_only_telegram_hosts():
+    mounts = telegram_mounts("http://127.0.0.1:3128")
+    assert set(mounts) == {"all://t.me", "all://telegram.me"}
+    assert all(isinstance(transport, httpx.AsyncHTTPTransport) for transport in mounts.values())
+    assert telegram_mounts(None) == {}
 
 
 async def test_throttle_waits_between_requests_to_same_host():

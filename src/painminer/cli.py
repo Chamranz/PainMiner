@@ -19,7 +19,8 @@ def _http(cfg):
 
     settings = get_settings()
     ua = cfg.http.user_agent + (f"; {settings.http_contact}" if settings.http_contact else "")
-    return PoliteClient(cfg.http, user_agent=ua)
+    return PoliteClient(cfg.http, user_agent=ua,
+                        telegram_proxy=settings.telegram_proxy.get_secret_value() or None)
 
 
 @app.callback()

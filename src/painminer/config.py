@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr = SecretStr("")
     telegram_chat_id: str = ""
     telegram_admin_ids: str = ""
+    # Route only Telegram traffic (Bot API and t.me) through this proxy; everything
+    # else (Kwork, FL.ru, Habr, the LLM provider) stays direct. Empty = no proxy.
+    # Keep the value in .env: it may contain credentials.
+    telegram_proxy: SecretStr = SecretStr("")
 
     @property
     def database_url(self) -> str:

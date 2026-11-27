@@ -1,5 +1,17 @@
 # Changelog
 
+## Telegram через прокси, остальное напрямую (2026-11-27)
+
+- `TELEGRAM_PROXY` в `.env`: прокси применяется только к Bot API (`api.telegram.org`)
+  и `t.me`, остальные запросы идут напрямую.
+- [`PoliteClient`](src/painminer/collectors/http.py:40) монтирует прокси-транспорт только
+  для `t.me`/`telegram.me` и работает с `trust_env=False`, поэтому случайные глобальные
+  `HTTP(S)_PROXY` не уводят Kwork, FL.ru, Habr и LLM-провайдера через VPS.
+- [`TelegramClient`](src/painminer/report/telegram.py:137) принимает `proxy=`;
+  [`send_report()`](src/painminer/report/telegram.py:188) и [`run_bot()`](src/painminer/bot.py:117)
+  берут значение из `TELEGRAM_PROXY`.
+- `tg-discover` использует тот же прокси, что и остальной Telegram-трафик.
+
 ## Idea Quality v2: честный скоринг и структурированная идея (2026-11-26)
 
 План: [plans/idea-quality-v2.md](plans/idea-quality-v2.md).

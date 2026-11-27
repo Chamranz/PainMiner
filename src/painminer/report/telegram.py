@@ -136,11 +136,13 @@ def parse_callback_data(data: str) -> tuple[str, str, str] | None:
 
 class TelegramClient:
     def __init__(self, token: str, chat_id: str, *, http: httpx.Client | None = None,
-                 base_url: str = API_BASE):
+                 base_url: str = API_BASE, proxy: str | None = None):
         self.token = token
         self.chat_id = chat_id
         self.base_url = base_url.rstrip("/")
-        self._http = http or httpx.Client(timeout=45)
+        self.proxy = proxy
+        # Explicit proxy only: a global HTTP(S)_PROXY must not leak into other clients.
+        self._http = http or httpx.Client(timeout=45, proxy=proxy, trust_env=False)
         self._own = http is None
 
     def _call(self, method: str, payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -199,7 +201,8 @@ def send_report(cfg: AppConfig, markdown: str, cards: list[dict[str, Any]], *, d
         if not token or not chat_id:
             print(markdown)
             return []
-        client = TelegramClient(token, chat_id)
+        client = TelegramClient(token, chat_id,
+                                proxy=settings.telegram_proxy.get_secret_value() or None)
     sent: list[int] = []
     try:
         # Split the Markdown first, then convert each chunk: HTML tags never get cut.

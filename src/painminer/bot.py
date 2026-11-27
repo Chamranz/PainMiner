@@ -122,7 +122,8 @@ def run_bot(cfg: AppConfig, *, engine=None) -> None:
         print("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID не заданы; бот не запущен.")
         return
     engine = engine or get_engine()
-    client = TelegramClient(token, chat_id)
+    client = TelegramClient(token, chat_id,
+                            proxy=settings.telegram_proxy.get_secret_value() or None)
     offset: int | None = None
     log.info("bot.started")
     try:
