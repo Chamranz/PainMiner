@@ -16,6 +16,7 @@ log = structlog.get_logger(__name__)
 
 HELP = (
     "PainMiner\n"
+    "/ping — проверить связь с ботом\n"
     "/report — собрать и отправить отчёт\n"
     "/journal — проверить метрики идущих тестов\n"
     "/brief <pain_id> — сгенерировать BRIEF для Claude Code\n"
@@ -83,10 +84,17 @@ def _handle_message(client: TelegramClient, cfg: AppConfig, engine, msg: dict[st
     command = parts[0].split("@")[0]
     if command in {"/start", "/help"}:
         client.send_message(HELP)
+    elif command == "/ping":
+        client.send_message("pong")
     elif command == "/report":
         from painminer.report.run import run_weekly_report
 
-        res = run_weekly_report(cfg, engine=engine, dry_run=False)
+        try:
+            res = run_weekly_report(cfg, engine=engine, dry_run=False)
+        except Exception as e:  # noqa: BLE001 - tell the owner instead of failing silently
+            log.exception("bot.report_failed")
+            client.send_message(f"Отчёт не собран: {type(e).__name__}: {str(e)[:300]}")
+            return
         client.send_message(f"Отчёт за {res['week']} отправлен, сообщений: {res['messages']}.")
     elif command == "/journal":
         from painminer.farm.journal import journal_summary, run_journal
@@ -147,8 +155,8 @@ def run_bot(cfg: AppConfig, *, engine=None) -> None:
                         if _allowed((msg.get("from") or {}).get("id"), (msg.get("chat") or {}).get("id")):
                             _handle_message(client, cfg, engine, msg)
                 except Exception as e:  # noqa: BLE001 - one bad update must not stop the bot
-                    log.warning("bot.update_failed", error=type(e).__name__,
-                                update_id=update.get("update_id"))
+                    log.exception("bot.update_failed", update_id=update.get("update_id"),
+                                  error=f"{type(e).__name__}: {str(e)[:300]}")
     except KeyboardInterrupt:
         log.info("bot.stopped")
     finally:

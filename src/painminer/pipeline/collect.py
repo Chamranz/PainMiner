@@ -120,6 +120,9 @@ async def run_one(engine: Engine, cfg: AppConfig, builder: DocumentBuilder, coll
         s.flush()
         cursor = dict(src.cursor or {})
     t0 = time.monotonic()
+    # Without this line a cold backfill looks frozen: the first item is stored only
+    # after the whole collector returns, which can take many minutes with throttling.
+    log.info("collector.start", source=slug)
     try:
         result = await collector.collect(cursor)
     except SourceBlocked as e:
@@ -167,6 +170,8 @@ async def run_collect(cfg: AppConfig, only: list[str] | None = None, engine: Eng
                             telegram_proxy=settings.telegram_proxy.get_secret_value() or None)
     summary: dict[str, dict[str, Any]] = {}
     crashed: str | None = None
+    selected = [slug for slug in cfg.sources if not only or slug in only]
+    log.info("collect.start", sources=selected)
     try:
         for slug, raw in cfg.sources.items():
             if only and slug not in only:
