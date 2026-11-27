@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from statistics import median
 from typing import Any
@@ -13,6 +14,12 @@ from painminer.db.models import Document, PainSignal
 from painminer.db.session import session_scope
 
 B2B_SEGMENTS = {"seller_active", "seller_beginner", "mp_manager", "small_online_biz", "other_b2b"}
+# A fine or a loss is a risk signal, not a price the customer is willing to pay.
+# Mixing them inflated both the price median and the money factor.
+LOSS_CONTEXT_RE = re.compile(
+    r"штраф|потер|недополуч|убыт|списал|удержан|недосчита|пени|неустойк|компенсац\w* (не|отказ)",
+    re.I,
+)
 
 
 @dataclass
@@ -62,8 +69,12 @@ def collect_money_signals(engine: Engine, document_ids: list[int]) -> MoneySigna
         if isinstance(mentions, list):
             for m in mentions:
                 if isinstance(m, dict) and isinstance(m.get("value_rub"), (int, float)) and m["value_rub"] > 0:
-                    out.price_mentions.append({"document_id": doc_id, "value_rub": int(m["value_rub"]),
-                                               "context": str(m.get("context") or "")[:200]})
+                    value = int(m["value_rub"])
+                    context = str(m.get("context") or "")[:200]
+                    if LOSS_CONTEXT_RE.search(context):
+                        out.losses_rub.append(value)
+                    else:
+                        out.price_mentions.append({"document_id": doc_id, "value_rub": value, "context": context})
                     signals = True
         if isinstance(losses, dict) and isinstance(losses.get("money_rub"), (int, float)) and losses["money_rub"] > 0:
             out.losses_rub.append(int(losses["money_rub"]))

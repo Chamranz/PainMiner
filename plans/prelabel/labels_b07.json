@@ -1,0 +1,5 @@
+[
+ {"document_id": 5375, "is_pain": false, "segment": null, "money": false, "reason": "новость о сбое хостинга, не своя боль"},
+ {"document_id": 5386, "is_pain": false, "segment": null, "money": false, "reason": "новость ФНС об ошибках импортёров, не своя боль"},
+ {"document_id": 5511, "is_pain": true, "segment": "seller_active", "money": false, "reason": "критика качества видеоотзывов Озона — не решают задачу"}
+]

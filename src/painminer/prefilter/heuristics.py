@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 
 from painminer.config import PrefilterConfig
 
+CYRILLIC_RE = re.compile(r"[а-яё]", re.I)
+
 
 @dataclass
 class PrefilterVerdict:
@@ -26,7 +28,8 @@ class HeuristicScorer:
         full = f"{title or ''}\n{text or ''}".strip()
         if len(full) < self.cfg.min_chars:
             return PrefilterVerdict("reject", 0.0, ["too_short"])
-        if lang not in (None, "ru", "unk"):
+        # Technical Russian texts (1C/JSON/API) are Latin-heavy: keep them if Cyrillic is present.
+        if lang not in (None, "ru", "unk") and not CYRILLIC_RE.search(full):
             return PrefilterVerdict("reject", 0.0, [f"lang:{lang}"])
         score, reasons = 0.0, []
         for rx, w, pat in self._markers + self._kind.get(kind, []):

@@ -3,6 +3,7 @@ timezone: Europe/Moscow
 collect_cron: "0 4 * * *"      # daily collection, MSK
 process_cron: "0 6 * * *"      # daily prefilter -> LLM filter -> extract, MSK
 cluster_cron: "30 6 * * *"     # daily embeddings -> clusters -> pain cards, MSK
+enrich_cron: "50 6 * * *"      # daily auto-enrichment (LLM estimates), MSK
 score_cron: "0 7 * * *"        # daily enrichment -> scoring -> evidence checks, MSK
 journal_cron: "30 7 * * *"     # daily farm metrics -> keep/kill recommendations, MSK
 report_cron: "0 9 * * 1"       # weekly report, Monday 09:00 MSK
@@ -70,29 +71,35 @@ llm:
   json_mode: true
   tasks:
     filter:
-      prompt: filter/v1
+      prompt: filter/v2.2
       budget_group: filter
       thinking: false
       batch_size: 25
       max_input_chars: 1200
       max_tokens: 1500
     extract:
-      prompt: extract/v1
+      prompt: extract/v2
       budget_group: extract
       thinking: false
       max_input_chars: 1500
       max_tokens: 900
     synthesize:
-      prompt: synthesize/v1
+      prompt: synthesize/v3
       budget_group: synth_score
       # JSON naming must be reliable; reasoning mode can return empty content on AITunnel.
       thinking: false
       max_input_chars: 6000
       max_tokens: 1500
+    enrich:
+      prompt: enrich/v1
+      budget_group: synth_score
+      thinking: false
+      max_input_chars: 4000
+      max_tokens: 2000
 
 prefilter:
   min_chars: 25
-  pass_score: 2.0
+  pass_score: 1.5
   simhash_max_distance: 3
   dedupe_window_days: 30
   markers:                      # regex (lowercase) -> weight
@@ -108,6 +115,20 @@ prefilter:
     'надоело|достало|ужас|кошмар|бесит|невозможно|издевательств|когда уже|сколько можно': 1.0
     'таблиц|excel|эксель|гугл.?таблиц|отч[её]т|выгрузк': 0.5
     '#реклама|erid|промокод|розыгрыш|подписывайтесь|вебинар|марафон|бесплатн\w* урок': -1.5
+    # Короткие комментарии в каналах: мало маркеров, поэтому добавляем предметные слова.
+    'выплат': 0.5
+    'пересорт|недостач|при[её]мк': 1.5
+    'поддержк': 0.5
+    'компенсац': 1.0
+    'предписан': 1.5
+    'беспредел|не выполня\w* (условия|обязательств)|наруша\w* (срок|договор)': 1.5
+    'вразнобой|с ума (сойдёшь|сойдешь)': 1.0
+    'бесполезн|не решает|шляпа': 1.0
+    'досудебк|претензи': 1.0
+    # Willingness to pay: the strongest signal that a pain is a business.
+    'готов\w* заплатить|бюджет|куплю|ищу подрядчик|оплачу|закажу': 1.0
+    # Triggers: when the pain occurs, so ads and copy can be timely.
+    'после изменения|с 1 числа|при при[её]мк|при блокировк|после отмены': 0.5
   kind_markers:
     freelance_order:
       'автоматиз|\bбот|парс|скрипт|интеграц|\bapi\b|выгрузк|таблиц|отч[её]т|расч[её]т|калькулятор|excel|google|crm|1с|битрикс|аналитик|мониторинг|юнит|остатк|поставк': 2.0
@@ -123,7 +144,7 @@ cluster:
   min_samples: 2
   cosine_threshold: 0.82
   representative_docs: 12
-  dedupe_similarity: 0.90
+  dedupe_similarity: 0.94   # e5 scores are compressed; 0.90 merged distinct pains
   new_signal_min_size: 10
   cache_dir: "models_cache"
 
@@ -131,14 +152,14 @@ cluster:
 # "no data" and scores demand/competition as 0 instead of inventing numbers.
 enrich:
   wordstat:
-    provider: none              # none | csv | yandex_cloud
+    provider: csv               # none | csv | yandex_cloud
     csv_dir: "imports/wordstat"
     cache_ttl_days: 30
     endpoint: ""
     api_key_env: "YANDEX_CLOUD_API_KEY"
     folder_id_env: "YANDEX_CLOUD_FOLDER_ID"
   competitors:
-    provider: none              # none | csv | yandex_cloud
+    provider: csv               # none | csv | yandex_cloud
     csv_dir: "imports/competitors"
     cache_ttl_days: 30
     endpoint: ""
@@ -147,23 +168,26 @@ enrich:
 
 scoring:
   weights:
-    recurrence: 0.15
-    money: 0.25
-    demand: 0.15
-    competition_inv: 0.10
-    buildability: 0.15
-    niche_fit: 0.05
-    economics: 0.15
-  default_price_rub: 490
+    recurrence: 0.13
+    money: 0.22
+    demand: 0.14
+    competition_inv: 0.09
+    buildability: 0.14
+    niche_fit: 0.04
+    economics: 0.14
+    wedge: 0.10          # чем идея лучше текущего решения; без данных = 0
+  default_price_rub: 990
   assumptions:
-    ctr: 0.03
-    paid_conversion: 0.02
+    ctr: 0.05
+    paid_conversion: 0.03
     payback_days: 30
-    infra_cost_rub_month: 500
+    infra_cost_rub_month: 300
     acquiring_fee: 0.03
   min_evidence: 1
   min_total_for_top: 3.0
   min_demand_monthly: 100
+  # LLM estimates (imports/*/auto.csv) are discounted until replaced by real data.
+  estimate_discount: 0.6
 
 sources:
   fl_ru:

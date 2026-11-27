@@ -11,6 +11,7 @@ from painminer.config import AppConfig
 from painminer.db.models import PainCard
 from painminer.db.session import get_engine, session_scope
 from painminer.report.builder import build_weekly_report, save_report
+from painminer.report.quality import format_missing, money_line
 from painminer.report.telegram import send_report
 
 
@@ -21,7 +22,12 @@ def run_weekly_report(cfg: AppConfig, *, engine: Engine | None = None, dry_run: 
     save_report(engine, meta["week"], markdown)
     with session_scope(engine) as s:
         cards = [
-            {"id": c.id, "title": c.title, "total": c.total}
+            {
+                "id": c.id, "title": c.title, "total": c.total, "confidence": c.confidence,
+                "why": (c.payload or {}).get("wedge") or (c.payload or {}).get("summary") or "",
+                "money": money_line(c.payload or {}),
+                "missing": format_missing(c, min_total=cfg.scoring.min_total_for_top),
+            }
             for c in s.scalars(select(PainCard).where(PainCard.id.in_(meta["top_ids"])))
         ]
     messages = send_report(cfg, markdown, cards, dry_run=dry_run)

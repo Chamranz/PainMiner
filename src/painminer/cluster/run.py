@@ -25,8 +25,10 @@ from painminer.config import AppConfig
 from painminer.db.models import ClusterMember, Document, Experiment, PainCard, PainCluster, PainSignal, Run
 from painminer.db.session import get_engine, session_scope
 from painminer.llm import LLMClient
-from painminer.metrics import CARDS_SCORED, CLUSTERS_CREATED
+from painminer.metrics import CLUSTER_COHERENCE, CLUSTERS_CREATED
 from painminer.pipeline.collect import config_hash, git_sha
+from painminer.score.factors import MVP_CLOSED_RE, source_types
+from painminer.spec.idea import validate_idea
 
 log = structlog.get_logger(__name__)
 
@@ -48,18 +50,20 @@ def _load_documents(engine: Engine, limit: int) -> list[dict[str, Any]]:
 
 def _load_history(engine: Engine) -> list[HistoryItem]:
     with session_scope(engine) as s:
-        clusters = s.execute(select(PainCluster.id, PainCluster.centroid, PainCluster.size, PainCluster.status)
+        clusters = s.execute(select(PainCluster.id, PainCluster.centroid, PainCluster.size, PainCluster.status,
+                                    PainCluster.kind)
                              .where(PainCluster.centroid.is_not(None))).all()
         experiments = s.execute(
-            select(PainCluster.id, PainCluster.centroid, PainCluster.size, Experiment.status)
+            select(PainCluster.id, PainCluster.centroid, PainCluster.size, Experiment.status, PainCluster.kind)
             .join(PainCard, PainCard.cluster_id == PainCluster.id)
             .join(Experiment, Experiment.pain_card_id == PainCard.id)
             .where(Experiment.status.in_(["killed", "kept", "running"]))
         ).all()
     out: list[HistoryItem] = []
-    for cluster_id, center, size, status in [*clusters, *experiments]:
+    for cluster_id, center, size, status, kind in [*clusters, *experiments]:
         if center is not None:
-            out.append(HistoryItem(int(cluster_id), np.asarray(center, dtype=np.float32), int(size or 0), str(status)))
+            out.append(HistoryItem(int(cluster_id), np.asarray(center, dtype=np.float32), int(size or 0),
+                                   str(status), str(kind or "")))
     return out
 
 
@@ -99,9 +103,11 @@ def _card_id(now: datetime, cluster_id: int) -> str:
 
 
 def _start_run(engine: Engine, cfg: AppConfig) -> int:
+    task = cfg.llm.tasks.get("synthesize")
+    prompt = task.prompt if task is not None else "synthesize/v2"
     with session_scope(engine) as s:
         run = Run(kind="cluster", config_hash=config_hash(cfg), git_sha=git_sha(),
-                  prompt_versions={"synthesize": "synthesize/v1"}, models={})
+                  prompt_versions={"synthesize": prompt}, models={})
         s.add(run)
         s.flush()
         return run.id
@@ -165,9 +171,22 @@ async def run_clustering(cfg: AppConfig, *, engine: Engine | None = None, client
             center = centroid(matrix, group)
             # Keep the naming payload within the task budget: a few strong quotes, not 12 full texts.
             reps = representative_indices(matrix, group, center, min(cfg.cluster.representative_docs, 8))
+            # Evidence quotes must be inside `evidence_ids`, otherwise scoring flags them as unknown ids.
+            rep_ids = [docs[i]["id"] for i in reps]
+            evidence_ids = rep_ids + [d["id"] for d in members if d["id"] not in set(rep_ids)]
             meta = _cluster_meta(members)
+            coherence = float(np.mean(matrix[group] @ center))
+            meta["coherence"] = round(coherence, 3)
+            meta["source_types"] = len(source_types(meta["sources"]))
+            # A loose cluster of unrelated complaints is not a pain: keep it out of the top.
+            meta["weak"] = bool(coherence < 0.75 or meta["size"] < 2 * cfg.cluster.min_cluster_size)
+            CLUSTER_COHERENCE.observe(coherence)
+            if meta["weak"]:
+                log.info("cluster.weak", coherence=meta["coherence"], size=meta["size"],
+                         sources=meta["source_types"])
             dedupe = find_duplicate(center, history, threshold=cfg.cluster.dedupe_similarity,
-                                    size=meta["size"], new_signal_min_size=cfg.cluster.new_signal_min_size)
+                                    size=meta["size"], new_signal_min_size=cfg.cluster.new_signal_min_size,
+                                    kind=meta["kind"])
             payload = {
                 "stats": meta,
                 "quotes": [{"document_id": docs[i]["id"], "source": docs[i]["source"], "kind": docs[i]["kind"],
@@ -176,8 +195,32 @@ async def run_clustering(cfg: AppConfig, *, engine: Engine | None = None, client
             }
             if client is not None:
                 out, naming = await name_cluster(client, payload, run_id=run_id)
+                # The prompt asks for a structured, self-contained MVP, but the model
+                # still returns dashboards or leaves the business fields empty. One
+                # retry with the exact validator errors is cheaper than a permanently
+                # unrankable card.
+                check = validate_idea(out.model_dump())
+                problems: list[str] = []
+                if MVP_CLOSED_RE.search(out.mvp_hypothesis or ""):
+                    problems.append("MVP должен быть self-contained: калькулятор потерь, шаблон "
+                                    "претензии или анализ загруженного CSV. Без мониторинга, "
+                                    "личного кабинета и закрытого API.")
+                if not check.ok:
+                    problems.append("Исправь структуру идеи: " + "; ".join(check.errors[:6]))
+                if problems:
+                    retry_payload = {**payload, "constraint": " ".join(problems)}
+                    retry_out, retry_naming = await name_cluster(client, retry_payload, run_id=run_id)
+                    retry_check = validate_idea(retry_out.model_dump())
+                    if retry_check.ok or len(retry_check.errors) < len(check.errors):
+                        out, naming, check = retry_out, f"{retry_naming}:retry", retry_check
             else:
                 out, naming = fallback_cluster_out(payload), "fallback:no_llm"
+                check = validate_idea(out.model_dump())
+            mvp_self_contained = not bool(MVP_CLOSED_RE.search(out.mvp_hypothesis or ""))
+            if not mvp_self_contained:
+                log.warning("cluster.mvp_not_self_contained", title=out.title[:120])
+            if not check.ok:
+                log.info("cluster.idea_unstructured", title=out.title[:120], errors=check.errors[:3])
             stats["naming"][naming] = stats["naming"].get(naming, 0) + 1
 
             with session_scope(engine) as s:
@@ -186,7 +229,7 @@ async def run_clustering(cfg: AppConfig, *, engine: Engine | None = None, client
                     job=out.job, quota=meta["quota"], size=meta["size"], unique_authors=meta["unique_authors"],
                     sources=meta["sources"], first_seen=datetime.fromisoformat(meta["first_seen"]),
                     last_seen=datetime.fromisoformat(meta["last_seen"]), centroid=center.tolist(),
-                    score_total=0.0, scores={}, evidence_ids=[d["id"] for d in members][:100],
+                    score_total=0.0, scores={}, evidence_ids=evidence_ids[:100],
                     status="duplicate" if dedupe.is_duplicate else "candidate",
                     duplicate_of=dedupe.duplicate_of,
                     meta={**meta, "dedupe_reason": dedupe.reason, "naming": naming},
@@ -206,6 +249,9 @@ async def run_clustering(cfg: AppConfig, *, engine: Engine | None = None, client
                     "dedupe": {"duplicate_of": dedupe.duplicate_of, "reason": dedupe.reason,
                                "is_duplicate": dedupe.is_duplicate},
                     "naming": naming,
+                    "mvp_self_contained": mvp_self_contained,
+                    "spec": check.as_dict(),
+                    "spec_ok": check.ok,
                 }
                 price = out.price_hypothesis_rub
                 fallback_price = meta["median_price_rub"]
@@ -223,9 +269,8 @@ async def run_clustering(cfg: AppConfig, *, engine: Engine | None = None, client
             stats["cards"] += 1
             stats["duplicates"] += int(dedupe.is_duplicate)
             CLUSTERS_CREATED.labels(meta["kind"], "duplicate" if dedupe.is_duplicate else "candidate").inc()
-            CARDS_SCORED.labels(meta["quota"]).inc()
             history.append(HistoryItem(cluster_id, center, meta["size"],
-                                       "duplicate" if dedupe.is_duplicate else "proposed"))
+                                       "duplicate" if dedupe.is_duplicate else "proposed", meta["kind"]))
         return stats
     except Exception:
         stats["status"] = "failed"

@@ -34,7 +34,8 @@ services:
     volumes:
       - ./config:/app/config:ro
       - ./sources:/app/sources:ro
-      - ./imports:/app/imports:ro
+      # rw: `enrich-auto` writes imports/*/auto.csv on the daily schedule.
+      - ./imports:/app/imports
       - ./prompts:/app/prompts:ro
       - ./templates:/app/templates:ro
       - ./reports:/app/reports
@@ -52,9 +53,12 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    # Telegram API is often unreachable from the Docker bridge (IPv6/route/VPN).
+    # Host networking lets the bot use the same route as the host.
+    network_mode: host
     environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "55433"
       PAINMINER_BUSINESS_DIR: /business
     depends_on:
       postgres:

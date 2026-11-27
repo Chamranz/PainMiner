@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import click
 import typer
 
 from painminer.config import ROOT, get_settings, load_config
@@ -126,14 +127,21 @@ def cluster(
 
 
 @app.command()
-def score(limit: int = typer.Option(200, help="max pain cards to score")) -> None:
+def score(
+    limit: int = typer.Option(200, help="max pain cards to score"),
+    rescore_stopped: bool = typer.Option(
+        False, "--rescore-stopped",
+        help="re-check cards stopped by an earlier (possibly buggy) rule",
+    ),
+) -> None:
     """Enrich and score pain cards with evidence checks and stoppers (M4)."""
     import json
 
     from painminer.db.session import get_engine
     from painminer.score.run import run_scoring
 
-    stats = run_scoring(load_config(), engine=get_engine(), limit=limit)
+    stats = run_scoring(load_config(), engine=get_engine(), limit=limit,
+                        rescore_stopped=rescore_stopped)
     typer.echo(json.dumps(stats, ensure_ascii=False, indent=2, default=str))
 
 
@@ -231,6 +239,120 @@ def budget() -> None:
         typer.echo(line)
 
 
+@app.command("enrich-template")
+def enrich_template(
+    wordstat_out: Path = typer.Option(Path("imports/wordstat/queries.csv"), "--wordstat-out",
+                                      help="CSV с колонками query,monthly_volume"),
+    competitors_out: Path = typer.Option(Path("imports/competitors/queries.csv"), "--competitors-out",
+                                         help="CSV с колонками query,name,url,price_rub,weakness"),
+) -> None:
+    """Create or merge CSV templates with every search query from pain cards."""
+    from painminer.db.session import get_engine
+    from painminer.enrich.template import (
+        collect_queries,
+        merge_competitors_template,
+        merge_wordstat_template,
+    )
+
+    queries = collect_queries(get_engine())
+    added_ws, total_ws = merge_wordstat_template(wordstat_out, queries)
+    added_cmp, total_cmp = merge_competitors_template(competitors_out, queries)
+    typer.echo(f"запросов в карточках: {len(queries)}")
+    typer.echo(f"wordstat: +{added_ws} строк -> {wordstat_out} (всего {total_ws})")
+    typer.echo(f"конкуренты: +{added_cmp} строк -> {competitors_out} (всего {total_cmp})")
+    typer.echo("заполните monthly_volume / name, затем `painminer enrich-clear && painminer score`")
+    typer.echo("или не заполняйте вручную: `painminer enrich-auto` (оценки LLM в imports/*/auto.csv)")
+
+
+@app.command("enrich-auto")
+def enrich_auto(
+    limit: int = typer.Option(20, help="max unique queries per run"),
+    refresh: bool = typer.Option(False, help="re-estimate queries that already have data"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="only list pending queries, no LLM calls"),
+) -> None:
+    """Estimate demand and competitors automatically (LLM) into `imports/*/auto.csv`."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.enrich.auto import pending_queries, run_auto_enrich
+
+    cfg = load_config()
+    engine = get_engine()
+    if dry_run:
+        pending = pending_queries(cfg, engine, refresh=refresh)
+        typer.echo(json.dumps({"pending": len(pending), "sample": pending[:10]},
+                              ensure_ascii=False, indent=2))
+        return
+    stats = run_auto_enrich(cfg, engine, limit=limit, refresh=refresh)
+    typer.echo(json.dumps(stats.as_dict(), ensure_ascii=False, indent=2))
+    if stats.errors:
+        typer.secho("оценки записаны частично; повторите позже", fg="yellow")
+    typer.echo("далее: `uv run painminer score` (кэш enrichment уже сброшен)")
+
+
+@app.command("enrich-calibrate")
+def enrich_calibrate(
+    truth: Path = typer.Option(Path("imports/wordstat/ground_truth.csv"), "--truth",
+                               help="CSV с реальными объёмами Wordstat"),
+    init: bool = typer.Option(False, "--init", help="создать/дополнить шаблон head-запросами из auto.csv"),
+    out: Path = typer.Option(Path("plans/enrich_calibration.md"), "--out"),
+    min_samples: int = typer.Option(5, "--min-samples", help="минимум сопоставленных строк для рекомендации"),
+) -> None:
+    """Compare LLM demand estimates with real Wordstat and recommend `estimate_discount`."""
+    import json
+
+    from painminer.enrich.auto import auto_path
+    from painminer.enrich.calibrate import (
+        calibrate,
+        init_ground_truth,
+        load_estimate_heads,
+        load_estimates,
+        render_report,
+    )
+
+    cfg = load_config()
+    auto_file = auto_path(cfg.enrich.wordstat.csv_dir)
+    estimates = load_estimates(auto_file)
+    if init:
+        added, total = init_ground_truth(truth, load_estimate_heads(auto_file), limit=10)
+        typer.echo(f"шаблон: +{added} строк -> {truth} (всего {total})")
+        typer.echo("заполните monthly_volume в Wordstat, затем `uv run painminer enrich-calibrate`")
+        return
+    calibration = calibrate(truth, estimates, min_samples=min_samples)
+    report = render_report(calibration, truth_path=truth, current_discount=cfg.scoring.estimate_discount)
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(report, encoding="utf-8")
+        typer.echo(f"отчёт: {out}")
+    except OSError as e:
+        typer.secho(f"не удалось записать {out}: {e}", fg="yellow")
+        typer.echo(report)
+    typer.echo(json.dumps(calibration.as_dict(), ensure_ascii=False, indent=2))
+    recommended = calibration.recommendation.get("recommended")
+    if recommended is not None:
+        typer.echo(f"впишите в config/painminer.yaml: scoring.estimate_discount: {recommended}")
+
+
+@app.command("enrich-status")
+def enrich_status() -> None:
+    """Show how many card queries are covered by the CSV enrichment files."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.enrich.template import enrichment_coverage
+
+    typer.echo(json.dumps(enrichment_coverage(load_config(), get_engine()), ensure_ascii=False, indent=2))
+
+
+@app.command("enrich-clear")
+def enrich_clear() -> None:
+    """Drop cached enrichment answers after editing the CSV files."""
+    from painminer.db.session import get_engine
+    from painminer.enrich.template import clear_enrichment_cache
+
+    typer.echo(f"удалено записей кэша enrichment: {clear_enrichment_cache(get_engine())}")
+
+
 @app.command("dry-run")
 def dry_run_cmd(
     days: int = 7,
@@ -291,17 +413,61 @@ def golden_sample(n: int = 200, seed: int = 42) -> None:
     typer.echo(f"добавлено в очередь: {sample_golden(get_engine(), n=n, seed=seed)}")
 
 
+@golden_app.command("export")
+def golden_export(
+    out: Path = typer.Option(Path("plans/prelabel/pending.json"), "--out", "-o"),
+    limit: int | None = typer.Option(None, help="сколько документов выгрузить"),
+    offset: int = typer.Option(0, help="пропустить первые N"),
+) -> None:
+    """Dump unlabelled golden documents to JSON for pre-labelling."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.quality.golden import pending_items
+
+    items = pending_items(get_engine(), limit=limit, offset=offset)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    typer.echo(f"выгружено {len(items)} документов -> {out}")
+
+
+@golden_app.command("import")
+def golden_import(
+    src: Path = typer.Option(Path("plans/prelabel/labels.json"), "--in", "-i"),
+) -> None:
+    """Apply pre-labels from JSON: [{document_id, is_pain, segment, money, reason}]."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.quality.golden import apply_prelabels
+
+    items = json.loads(src.read_text(encoding="utf-8"))
+    stats = apply_prelabels(get_engine(), items)
+    typer.echo(json.dumps(stats, ensure_ascii=False))
+
+
 @golden_app.command("label")
 def golden_label() -> None:
     """Interactive labelling in the terminal. Keys: y = боль, n = не боль, s = пропустить, q = выход."""
     from painminer.db.session import get_engine
-    from painminer.quality.golden import SEGMENT_NAMES, SEGMENTS, next_unlabeled, save_label, skip
+    from painminer.quality.golden import (
+        SEGMENT_HINTS,
+        SEGMENT_NAMES,
+        SEGMENTS,
+        next_unlabeled,
+        progress,
+        save_label,
+        skip,
+    )
 
     engine = get_engine()
+    stats = progress(engine)
+    labeled, total = stats["labeled"], stats["total"]
     done = 0
     while (item := next_unlabeled(engine)) is not None:
         g, d = item
-        typer.clear()
+        click.clear()
+        typer.secho(f"Размечено: {labeled}/{total} (осталось {total - labeled})", fg="green")
         typer.secho(f"[{d.source} · {d.kind} · {d.quota} · {g.stratum}]  {d.url}", fg="cyan")
         if d.title_anon:
             typer.secho(d.title_anon, bold=True)
@@ -318,40 +484,242 @@ def golden_label() -> None:
         segment, money = None, None
         if ans == "y":
             for i, seg in enumerate(SEGMENTS, 1):
-                typer.echo(f"  {i}. {SEGMENT_NAMES[seg]}")
-            k = typer.prompt("Сегмент [1-7]", default="7")
-            segment = SEGMENTS[int(k) - 1] if k.isdigit() and 1 <= int(k) <= 7 else "unknown"
-        money = typer.prompt("Есть денежный сигнал (цена, бюджет, потери)? [y/n]", default="n").lower() == "y"
+                typer.echo(f"  {i}. {SEGMENT_NAMES[seg]} — {SEGMENT_HINTS[seg]}")
+            while True:
+                k = typer.prompt(f"Сегмент [1-{len(SEGMENTS)}]", default=str(len(SEGMENTS))).strip()
+                if k.isdigit() and 1 <= int(k) <= len(SEGMENTS):
+                    segment = SEGMENTS[int(k) - 1]
+                    break
+                typer.secho(f"  нужно число 1-{len(SEGMENTS)}, получено {k!r} — повторите", fg="yellow")
+        while True:
+            m = typer.prompt("Есть денежный сигнал (цена, бюджет, потери)? [y/n]", default="n").strip().lower()
+            if m in ("y", "n"):
+                money = m == "y"
+                break
+            typer.secho(f"  нужно y или n, получено {m!r} — повторите", fg="yellow")
         notes = typer.prompt("Заметка (Enter — пропустить)", default="", show_default=False)
         save_label(engine, d.id, is_pain=ans == "y", segment=segment, money=money, notes=notes)
         done += 1
-    typer.echo(f"размечено за сессию: {done}")
+        labeled += 1
+    typer.echo(f"размечено за сессию: {done}; всего: {labeled}/{total}")
+
+
+@golden_app.command("relabel")
+def golden_relabel(
+    doc_id: int | None = typer.Option(None, "--doc-id", help="id документа в golden-выборке"),
+    url: str | None = typer.Option(None, "--url", help="подстрока url документа"),
+) -> None:
+    """Reset a saved golden label so it is asked again (fix a mis-typed answer)."""
+    from painminer.db.session import get_engine
+    from painminer.quality.golden import reset_label
+
+    if doc_id is None and not url:
+        raise typer.BadParameter("нужен --doc-id или --url")
+    reset = reset_label(get_engine(), doc_id=doc_id, url=url)
+    if not reset:
+        typer.secho("не найдено в golden-выборке", fg="red")
+        raise typer.Exit(code=1)
+    for d in reset:
+        typer.echo(f"сброшено: документ {d} — вернётся первым в очереди `golden label`")
+
+
+@golden_app.command("fix")
+def golden_fix(
+    src: Path = typer.Option(Path("plans/prelabel/labels_fix.json"), "--in", "-i"),
+) -> None:
+    """Apply owner-approved corrections: [{document_id, is_pain, segment?, money?, reason?}]."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.quality.golden import apply_corrections
+
+    items = json.loads(src.read_text(encoding="utf-8"))
+    stats = apply_corrections(get_engine(), items)
+    typer.echo(json.dumps(stats, ensure_ascii=False))
+
+
+@golden_app.command("review")
+def golden_review() -> None:
+    """Review pre-labels: Enter accepts the suggestion, y/n/s/q work as in `golden label`."""
+    from painminer.db.session import get_engine
+    from painminer.quality.golden import (
+        SEGMENT_HINTS,
+        SEGMENT_NAMES,
+        SEGMENTS,
+        defer_prelabel,
+        next_prelabeled,
+        prelabel_reason,
+        progress,
+        save_label,
+    )
+
+    engine = get_engine()
+    done = 0
+    while (item := next_prelabeled(engine)) is not None:
+        g, d = item
+        stats = progress(engine)
+        click.clear()
+        typer.secho(f"Ревью: предразмечено {stats['prelabeled']}; размечено {stats['labeled']}/{stats['total']}",
+                    fg="green")
+        typer.secho(f"[{d.source} · {d.kind} · {d.quota} · {g.stratum}]  {d.url}", fg="cyan")
+        if d.title_anon:
+            typer.secho(d.title_anon, bold=True)
+        typer.echo((d.text_anon or "")[:2000])
+        reason = prelabel_reason(g.notes)
+        if reason:
+            typer.secho(f"\nпредразметка: {reason}", fg="yellow")
+        typer.echo("")
+        suggested = "y" if g.is_pain else "n"
+        ans = typer.prompt(f"Боль? [y/n/s/q] (предложено: {suggested})", default=suggested).strip().lower()
+        if ans == "q":
+            break
+        if ans == "s":
+            defer_prelabel(engine, d.id)
+            continue
+        if ans not in ("y", "n"):
+            continue
+        segment, money = None, None
+        if ans == "y":
+            suggested_seg = (SEGMENTS.index(g.segment) + 1
+                             if g.is_pain and g.segment in SEGMENTS else len(SEGMENTS))
+            for i, seg in enumerate(SEGMENTS, 1):
+                mark = "  <-- предложено" if i == suggested_seg else ""
+                typer.echo(f"  {i}. {SEGMENT_NAMES[seg]} — {SEGMENT_HINTS[seg]}{mark}")
+            while True:
+                k = typer.prompt(f"Сегмент [1-{len(SEGMENTS)}]", default=str(suggested_seg)).strip()
+                if k.isdigit() and 1 <= int(k) <= len(SEGMENTS):
+                    segment = SEGMENTS[int(k) - 1]
+                    break
+                typer.secho(f"  нужно число 1-{len(SEGMENTS)}, получено {k!r} — повторите", fg="yellow")
+        while True:
+            default_money = "y" if g.money_signal else "n"
+            m = typer.prompt("Есть денежный сигнал (цена, бюджет, потери)? [y/n]",
+                             default=default_money).strip().lower()
+            if m in ("y", "n"):
+                money = m == "y"
+                break
+            typer.secho(f"  нужно y или n, получено {m!r} — повторите", fg="yellow")
+        notes = typer.prompt("Заметка (Enter — оставить, '-' — очистить)", default=reason, show_default=True)
+        save_label(engine, d.id, is_pain=ans == "y", segment=segment, money=money,
+                   notes="" if notes.strip() == "-" else notes)
+        done += 1
+    typer.echo(f"проверено за сессию: {done}")
+
+
+@golden_app.command("errors")
+def golden_errors(
+    out: Path = typer.Option(Path("plans/prelabel/errors.md"), "--out", "-o"),
+    text_chars: int = typer.Option(300, help="сколько символов текста в отчёте"),
+) -> None:
+    """Dump LLM filter mistakes on the golden set to Markdown for prompt debugging."""
+    import json
+
+    from painminer.db.session import get_engine
+    from painminer.quality.golden import error_items
+
+    data = error_items(get_engine(), text_chars=text_chars)
+    titles = {
+        "llm_false_positive": "Ложные боли (модель: pain, эталон: not pain)",
+        "llm_false_negative": "Пропущенные боли (модель: not_pain, эталон: pain)",
+        "prefilter_false_negative": "Префильтр выбросил реальную боль",
+        "money_false_positive": "Ложный money-сигнал (модель: money, эталон: нет)",
+        "money_false_negative": "Пропущенный money-сигнал (модель: нет, эталон: money)",
+    }
+    lines = ["# Ошибки фильтра на golden-наборе", ""]
+    for key, title in titles.items():
+        rows = data[key]
+        lines += [f"## {title} — {len(rows)}", ""]
+        for r in rows:
+            meta = f"{r['document_id']} · {r['source']}/{r['kind']} · {r['stratum']}"
+            lines.append(f"- **{meta}** — {r['url']}")
+            lines.append(f"  > {str(r['text']).replace(chr(10), ' ')}")
+        lines.append("")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines), encoding="utf-8")
+    typer.echo(json.dumps({k: len(v) for k, v in data.items()}, ensure_ascii=False))
+    typer.echo(f"отчёт: {out}")
+
+
+@golden_app.command("stats")
+def golden_stats() -> None:
+    """Show how many golden documents are sampled and labelled."""
+    from painminer.db.session import get_engine
+    from painminer.quality.golden import progress
+
+    stats = progress(get_engine())
+    typer.echo(f"Размечено: {stats['labeled']} из {stats['total']} (осталось {stats['remaining']})")
+    typer.echo(f"Боль: {stats['pain']}; не боль: {stats['not_pain']}")
+    if stats["prelabeled"]:
+        typer.secho(f"Предразмечено и ждёт ревью: {stats['prelabeled']} — `painminer golden review`", fg="yellow")
 
 
 @golden_app.command("eval")
 def golden_eval(
     run_llm: bool = typer.Option(False, "--run-llm",
                                  help="label golden docs with the LLM filter first (spends budget)"),
+    relabel: bool = typer.Option(False, "--relabel",
+                                 help="drop existing llm_filter labels and re-label with the current prompt"),
+    reprefilter: bool = typer.Option(False, "--reprefilter",
+                                     help="recompute prefilter verdicts for golden docs with current thresholds"),
+    reextract: bool = typer.Option(False, "--reextract",
+                                   help="re-extract signals for golden docs with the current prompt"),
 ) -> None:
     """Quality metrics on the labelled golden set."""
     import json
 
     from painminer.db.session import get_engine
-    from painminer.quality.golden import evaluate, golden_without_llm_label
+    from painminer.quality.golden import (
+        clear_extract_labels,
+        clear_llm_filter_labels,
+        clear_prefilter_labels,
+        evaluate,
+        golden_without_llm_label,
+        labelled_ids,
+    )
 
     engine = get_engine()
+    if reprefilter:
+        from painminer.pipeline.process import prefilter_stage
+
+        ids = labelled_ids(engine)
+        typer.echo(f"сброшено prefilter-меток: {clear_prefilter_labels(engine, ids)}")
+        typer.echo(f"префильтр: {prefilter_stage(engine, load_config(), None)}")
+    if reextract:
+        from painminer.pipeline.process import build_client, extract_stage
+
+        ids = labelled_ids(engine)
+        typer.echo(f"сброшено extract-меток: {clear_extract_labels(engine, ids)}")
+
+        async def extract_go():
+            client, _ = build_client(load_config(), engine)
+            try:
+                return await extract_stage(engine, load_config(), client, None)
+            finally:
+                await client.aclose()
+
+        typer.echo(f"extract по golden: {asyncio.run(extract_go())}")
     if run_llm:
         from painminer.pipeline.process import build_client, filter_documents
+
+        ids = labelled_ids(engine) if relabel else golden_without_llm_label(engine)
+        if relabel:
+            typer.echo(f"сброшено llm_filter-меток: {clear_llm_filter_labels(engine, ids)}")
 
         async def go():
             client, _ = build_client(load_config(), engine)
             try:
-                return await filter_documents(engine, load_config(), client, golden_without_llm_label(engine), None)
+                return await filter_documents(engine, load_config(), client, ids, None)
             finally:
                 await client.aclose()
 
         typer.echo(f"LLM-фильтр по golden: {asyncio.run(go())}")
-    typer.echo(json.dumps(evaluate(engine), ensure_ascii=False, indent=2))
+    metrics = evaluate(engine)
+    if metrics.get("prelabeled_unreviewed"):
+        typer.secho(
+            f"ВНИМАНИЕ: в метрики входит {metrics['prelabeled_unreviewed']} непроверенных предразметок — "
+            "это согласие с моделью, а не качество. Сначала пройдите `painminer golden review`.",
+            fg="yellow")
+    typer.echo(json.dumps(metrics, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

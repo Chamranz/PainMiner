@@ -58,6 +58,13 @@ def test_dedupe_marks_running_test_as_duplicate():
     assert res.is_duplicate and "уже в тесте" in res.reason
 
 
+def test_dedupe_does_not_merge_different_kinds():
+    center = np.array([1.0, 0.0], dtype=np.float32)
+    history = [HistoryItem(3, center, 5, "proposed", "freelance_demand")]
+    res = find_duplicate(center, history, threshold=0.9, size=6, new_signal_min_size=10, kind="pain")
+    assert not res.is_duplicate
+
+
 def test_fallback_cluster_out_uses_quote_and_stats():
     out = fallback_cluster_out({
         "hint_title": "Штрафы WB",

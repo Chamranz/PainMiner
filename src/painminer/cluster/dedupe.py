@@ -13,6 +13,7 @@ class HistoryItem:
     centroid: np.ndarray
     size: int
     status: str  # candidate | proposed | approved | duplicate | killed | kept | running
+    kind: str = ""  # pain | freelance_demand; empty means "unknown, compare anyway"
 
 
 @dataclass
@@ -23,14 +24,18 @@ class DedupeResult:
 
 
 def find_duplicate(centroid: np.ndarray, history: list[HistoryItem], *, threshold: float,
-                   size: int, new_signal_min_size: int) -> DedupeResult:
+                   size: int, new_signal_min_size: int, kind: str | None = None) -> DedupeResult:
     """Mark as duplicate unless the new cluster has materially more evidence.
 
     A killed idea stays dead until `size` grows by at least `new_signal_min_size`.
+    Clusters of a different `kind` are never duplicates: a freelance order and a
+    seller complaint can share vocabulary without being the same idea.
     """
     best: tuple[HistoryItem, float] | None = None
     for item in history:
         if item.centroid.shape != centroid.shape:
+            continue
+        if kind and item.kind and item.kind != kind:
             continue
         sim = float(centroid @ item.centroid)
         if best is None or sim > best[1]:

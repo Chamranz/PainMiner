@@ -9,6 +9,7 @@ from typing import Any
 from painminer.config import ScoringConfig
 from painminer.enrich.competitors import Competitor
 from painminer.enrich.money import MoneySignals
+from painminer.enrich.query import is_estimate_source
 from painminer.enrich.wordstat import WordstatResult
 from painminer.score.evidence import EvidenceCheck
 from painminer.score.factors import compute_factors
@@ -74,10 +75,11 @@ def score_card(*, payload: dict[str, Any], cluster_meta: dict[str, Any], money: 
     if not (cfg.min_price_hypothesis_rub <= int(price) <= cfg.max_price_hypothesis_rub):
         price = cfg.default_price_rub
 
+    measured_demand = any(r.monthly_volume and not is_estimate_source(r.source) for r in wordstat)
     demand_known = any(r.monthly_volume for r in wordstat)
     authors = int(cluster_meta.get("unique_authors") or 0)
     sources = len(cluster_meta.get("sources") or [])
-    if authors >= 10 and sources >= 2 and demand_known:
+    if authors >= 10 and sources >= 2 and measured_demand:
         confidence = "high"
     elif authors >= 3 or money.evidence_ids or demand_known:
         confidence = "medium"

@@ -1,0 +1,115 @@
+{
+  "golden_labeled": 200,
+  "by_stratum": {
+    "prefilter_pass": 100,
+    "prefilter_reject": 60,
+    "random": 40
+  },
+  "by_stratum_metrics": {
+    "llm_filter:prefilter_pass": {
+      "n": 100,
+      "tp": 41,
+      "fp": 3,
+      "fn": 6,
+      "tn": 50,
+      "precision": 0.932,
+      "recall": 0.872
+    },
+    "llm_filter:prefilter_reject": {
+      "n": 60,
+      "tp": 8,
+      "fp": 4,
+      "fn": 3,
+      "tn": 45,
+      "precision": 0.667,
+      "recall": 0.727
+    },
+    "llm_filter:random": {
+      "n": 40,
+      "tp": 3,
+      "fp": 1,
+      "fn": 2,
+      "tn": 34,
+      "precision": 0.75,
+      "recall": 0.6
+    },
+    "prefilter:prefilter_pass": {
+      "n": 100,
+      "tp": 47,
+      "fp": 53,
+      "fn": 0,
+      "tn": 0,
+      "precision": 0.47,
+      "recall": 1.0
+    },
+    "prefilter:prefilter_reject": {
+      "n": 60,
+      "tp": 9,
+      "fp": 12,
+      "fn": 2,
+      "tn": 37,
+      "precision": 0.429,
+      "recall": 0.818
+    },
+    "prefilter:random": {
+      "n": 40,
+      "tp": 3,
+      "fp": 10,
+      "fn": 2,
+      "tn": 25,
+      "precision": 0.231,
+      "recall": 0.6
+    }
+  },
+  "prelabeled_unreviewed": 0,
+  "metrics_trustworthy": true,
+  "prefilter": {
+    "n": 200,
+    "tp": 59,
+    "fp": 75,
+    "fn": 4,
+    "tn": 62,
+    "precision": 0.44,
+    "recall": 0.937,
+    "reject_rate": 0.33,
+    "noise_cut": 0.453,
+    "noise_cut_reweighted": 0.9,
+    "corpus_stratum_share": {
+      "prefilter_pass": 0.115,
+      "prefilter_reject": 0.885
+    }
+  },
+  "llm_filter": {
+    "n": 200,
+    "tp": 52,
+    "fp": 8,
+    "fn": 11,
+    "tn": 129,
+    "precision": 0.867,
+    "recall": 0.825
+  },
+  "pipeline": {
+    "n": 200,
+    "tp": 50,
+    "fp": 4,
+    "fn": 13,
+    "tn": 133,
+    "precision": 0.926,
+    "recall": 0.794
+  },
+  "money_flag": {
+    "n": 200,
+    "tp": 38,
+    "fp": 8,
+    "fn": 11,
+    "tn": 143,
+    "precision": 0.826,
+    "recall": 0.776
+  },
+  "extract_segment_accuracy": 0.83,
+  "extract_segment_n": 47,
+  "targets": {
+    "llm_filter_precision": 0.85,
+    "prefilter_noise_cut": 0.8
+  }
+}

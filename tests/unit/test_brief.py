@@ -47,6 +47,24 @@ def test_render_brief_contains_contract_and_kill_criteria():
     assert "WB выставил штраф" in text
 
 
+def test_render_brief_adds_business_logic_premortem_and_price_ladder():
+    card = SimpleNamespace(id="p1", title="Штрафы WB", price_hypothesis_rub=990, payload=payload(
+        trigger="после отмены заказа", who_pays="селлер из бюджета на аналитику",
+        input="CSV выгрузки заказов", output="сумма удержаний",
+        why_not_free="Excel не знает тарифов", wedge="учитывает новые тарифы",
+        first_channel="чат селлеров в Telegram", kill_signal="меньше 5% загрузок",
+    ))
+    text = render_brief(card, SimpleNamespace(id=1), card.payload, farm=FarmConfig(),
+                        svc=ServiceConfig(slug="wb-fines"), slug="wb-fines")
+    assert "## Бизнес-логика" in text
+    assert "**Когда болит:** после отмены заказа" in text
+    assert "**Первые 10 клиентов:** чат селлеров" in text
+    assert "## Пре-мортем" in text
+    assert "Проверяемый провал: меньше 5% загрузок" in text
+    assert "Лестница цен" in text
+    assert "Буллет 3 (из цитаты)" in text
+
+
 def test_render_brief_refuses_blocking_stoppers():
     card = SimpleNamespace(id="p1", title="Медицина", price_hypothesis_rub=990,
                            payload=payload(stoppers=[{"code": "medical", "reason": "медицина"}]))

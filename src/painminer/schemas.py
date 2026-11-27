@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 Segment = Literal["seller_active", "seller_beginner", "mp_manager", "small_online_biz", "other_b2b", "consumer",
                   "unknown"]
 AuthorType = Literal["seller", "entrepreneur", "freelancer", "private", "company", "customer", "unknown"]
+PricingModel = Literal["one_time", "subscription", "per_document", "unknown"]
 NUMBER_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
 
 
@@ -73,7 +74,13 @@ def _clip(values: list[str], n: int, size: int) -> list[str]:
 
 
 class ClusterOut(BaseModel):
-    """LLM naming/synthesis for one pain cluster. All fields must be grounded in quotes."""
+    """LLM naming/synthesis for one pain cluster. All fields must be grounded in quotes.
+
+    The business-idea fields (v3) make an idea checkable: a vague "dashboard" cannot
+    pass the deterministic validator in `painminer.spec.idea` just because it sounds
+    plausible. Older prompts may leave them empty; validation then marks the card
+    as unstructured instead of silently trusting it.
+    """
 
     title: str = Field(max_length=200)
     summary: str = Field(default="", max_length=500)
@@ -86,6 +93,17 @@ class ClusterOut(BaseModel):
     price_hypothesis_rub: int | None = None
     stoppers: list[str] = Field(default_factory=list)
     confidence: Literal["low", "medium", "high"] = "low"
+    # Business idea: when it hurts, who pays, what goes in and out, why not free.
+    trigger: str = Field(default="", max_length=300)
+    who_pays: str = Field(default="", max_length=300)
+    input: str = Field(default="", max_length=300)
+    output: str = Field(default="", max_length=300)
+    one_action: str = Field(default="", max_length=300)
+    why_not_free: str = Field(default="", max_length=400)
+    wedge: str = Field(default="", max_length=400)
+    first_channel: str = Field(default="", max_length=300)
+    pricing_model: PricingModel = "unknown"
+    kill_signal: str = Field(default="", max_length=300)
 
     @field_validator("obstacles", "workarounds", "search_queries", "stoppers")
     @classmethod
@@ -96,6 +114,46 @@ class ClusterOut(BaseModel):
     @classmethod
     def _price(cls, v: object) -> int | None:
         return _rub_int(v)
+
+
+class EnrichWordstatOut(BaseModel):
+    """LLM estimate of Wordstat demand for one query. Never treated as a measurement."""
+
+    query: str = Field(max_length=200)
+    head_query: str = Field(default="", max_length=120)
+    monthly_volume: int | None = None
+    confidence: Literal["low", "medium", "high"] = "low"
+    basis: str = Field(default="", max_length=300)
+
+    @field_validator("monthly_volume", mode="before")
+    @classmethod
+    def _volume(cls, v: object) -> int | None:
+        value = _rub_int(v)
+        return value if value is not None and value >= 0 else None
+
+
+class EnrichCompetitorOut(BaseModel):
+    """LLM estimate of one existing solution for a query."""
+
+    query: str = Field(max_length=200)
+    name: str = Field(max_length=200)
+    url: str = Field(default="", max_length=300)
+    price_rub: int | None = None
+    weakness: str = Field(default="", max_length=300)
+    confidence: Literal["low", "medium", "high"] = "low"
+
+    @field_validator("price_rub", mode="before")
+    @classmethod
+    def _price(cls, v: object) -> int | None:
+        value = _rub_int(v)
+        return value if value is not None and value > 0 else None
+
+
+class EnrichOut(BaseModel):
+    """Batch enrichment estimate. Empty lists are a valid, honest answer."""
+
+    wordstat: list[EnrichWordstatOut] = Field(default_factory=list)
+    competitors: list[EnrichCompetitorOut] = Field(default_factory=list)
 
 
 class PainSignalOut(BaseModel):

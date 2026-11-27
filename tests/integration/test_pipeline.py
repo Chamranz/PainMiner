@@ -78,3 +78,10 @@ def test_full_pipeline_to_brief_and_journal(clean_db, cfg, monkeypatch, tmp_path
     journal = run_journal(cfg, engine=clean_db)
     assert journal["experiments"] == 1
     assert journal["insufficient_data"] == 1
+
+
+def test_golden_progress_starts_empty(clean_db):
+    from painminer.quality.golden import progress
+
+    assert progress(clean_db) == {"total": 0, "labeled": 0, "remaining": 0, "pain": 0, "not_pain": 0,
+                                  "prelabeled": 0}

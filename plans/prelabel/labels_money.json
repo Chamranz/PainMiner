@@ -1,0 +1,62 @@
+[
+  {
+    "document_id": 166,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: просьба указать стоимость выполнения"
+  },
+  {
+    "document_id": 222,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: просьба прислать цену и сроки"
+  },
+  {
+    "document_id": 262,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: просят срок и итоговую стоимость"
+  },
+  {
+    "document_id": 271,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: просят указать стоимость работы"
+  },
+  {
+    "document_id": 273,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: «пишите сразу с ценой»"
+  },
+  {
+    "document_id": 340,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: «Бюджет: 20 000 ₽»"
+  },
+  {
+    "document_id": 470,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: «за указанную стоимость»"
+  },
+  {
+    "document_id": 512,
+    "is_pain": false,
+    "money": true,
+    "reason": "money: оплата указана за неделю и за 7 роликов"
+  },
+  {
+    "document_id": 4045,
+    "is_pain": true,
+    "money": false,
+    "reason": "money: выплаты без суммы — не денежный сигнал по правилу v2.2"
+  },
+  {
+    "document_id": 4784,
+    "is_pain": true,
+    "money": false,
+    "reason": "money: задержки выплат без суммы — не денежный сигнал по правилу v2.2"
+  }
+]

@@ -19,6 +19,13 @@ FILTER_LABELS = Counter("painminer_llm_filter_total", "LLM filter verdicts", ["l
 SIGNALS_EXTRACTED = Counter("painminer_signals_extracted_total", "Pain signals extracted", ["quota"])
 SERVICE_UP = Gauge("painminer_service_up", "1 when the worker HTTP endpoint is serving", ["service"])
 CLUSTERS_CREATED = Counter("painminer_clusters_created_total", "Pain clusters created", ["kind", "status"])
+CLUSTER_COHERENCE = Histogram("painminer_cluster_coherence", "Mean cosine to cluster centroid",
+                              buckets=(0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0))
 CARDS_SCORED = Counter("painminer_cards_scored_total", "Pain cards scored", ["quota"])
+IDEA_SPEC_OK = Counter("painminer_idea_spec_ok_total", "Cards with a structured business idea", ["status"])
+IDEA_QUALITY_MISSING = Counter("painminer_idea_quality_missing_total", "Quality gate misses",
+                               ["requirement"])
+CARDS_REAL_MONEY = Counter("painminer_cards_real_money_total",
+                           "Cards with a price or a paid competitor", ["quota"])
 REPORTS_SENT = Counter("painminer_reports_sent_total", "Weekly reports sent", ["channel", "status"])
 FARM_JOURNAL_RUNS = Counter("painminer_farm_journal_runs_total", "Experiment journal runs", ["status"])

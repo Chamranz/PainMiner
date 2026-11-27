@@ -84,6 +84,19 @@ def _acceptance_tests(service: str, price: int) -> list[str]:
     ]
 
 
+def _premortem(payload: dict[str, Any]) -> list[str]:
+    """Five ways the idea dies, so the builder checks them before writing code."""
+    reasons: list[str] = []
+    kill = str(payload.get("kill_signal") or "").strip()
+    if kill:
+        reasons.append(f"Проверяемый провал: {kill}")
+    for stopper in payload.get("stoppers") or []:
+        if isinstance(stopper, dict) and (stopper.get("reason") or stopper.get("code")):
+            reasons.append(f"Стоппер: {stopper.get('reason') or stopper.get('code')}")
+    reasons.append("Если 5 разговоров с селлерами не дают ни одной оплаты — MVP не строить.")
+    return reasons[:5]
+
+
 def _legal_flags(payload: dict[str, Any]) -> list[str]:
     flags = [
         "Персональные данные: собирать минимум (email только для чека), не хранить лишнее.",
@@ -105,6 +118,9 @@ def render_brief(card: PainCard, cluster: PainCluster, payload: dict[str, Any], 
         quote = str(e.get("quote") or "").strip().replace("\n", " ")
         if quote:
             quotes.append(f"> «{quote[:300]}» — {e.get('source', 'source')}, {e.get('url', '')}")
+    first_quote = ""
+    if evidence:
+        first_quote = str(evidence[0].get("quote") or "").strip().replace("\n", " ")[:160]
     eco = payload.get("economics") or {}
     revenue = eco.get("expected_monthly_revenue_rub")
     if revenue is not None:
@@ -139,6 +155,16 @@ def render_brief(card: PainCard, cluster: PainCluster, payload: dict[str, Any], 
         f"- **Препятствия:** {'; '.join(payload.get('obstacles') or []) or 'нет данных'}",
         f"- **Как решают сейчас:** {'; '.join(payload.get('workarounds') or []) or 'нет данных'}",
         "",
+        "## Бизнес-логика",
+        "",
+        f"- **Когда болит:** {payload.get('trigger') or 'не определено'}",
+        f"- **Кто платит:** {payload.get('who_pays') or 'не определено'}",
+        f"- **Вход → выход:** {payload.get('input') or '—'} → {payload.get('output') or '—'}",
+        f"- **Почему не бесплатно:** {payload.get('why_not_free') or 'не указано'}",
+        f"- **Чем лучше текущего:** {payload.get('wedge') or 'не указано'}",
+        f"- **Первые 10 клиентов:** {payload.get('first_channel') or 'не указано'}",
+        f"- **Что убьёт идею:** {payload.get('kill_signal') or 'не указано'}",
+        "",
         "## Доказательства из данных",
         "",
         "\n".join(quotes) if quotes else "_Цитаты не сохранены; проверьте evidence в PainMiner._",
@@ -161,6 +187,8 @@ def render_brief(card: PainCard, cluster: PainCluster, payload: dict[str, Any], 
         "",
         f"- {economics}",
         f"- Цена: {price} ₽. Ориентир по рынку: {payload.get('price_hypothesis_rub') or 'нет данных'}.",
+        f"- Лестница цен: {max(100, int(price * 0.6))} ₽ / {price} ₽ / {int(price * 1.8)} ₽ "
+        "(низкая / старт / высокая) — проверить в тесте, не занижать старт.",
         "- Выручка считается только по фактическим оплатам.",
         "",
         "## Контракт фермы",
@@ -178,7 +206,7 @@ def render_brief(card: PainCard, cluster: PainCluster, payload: dict[str, Any], 
         f"- **Заголовок:** {card.title}",
         f"- **Буллет 1:** {payload.get('summary') or 'Решает одну конкретную задачу.'}",
         f"- **Буллет 2:** {payload.get('workarounds')[0] if payload.get('workarounds') else 'Без ручных таблиц.'}",
-        f"- **Буллет 3:** {payload.get('mvp_hypothesis') or 'Результат за один шаг.'}",
+        f"- **Буллет 3 (из цитаты):** {first_quote or payload.get('mvp_hypothesis') or 'Результат за один шаг.'}",
         f"- **CTA:** Проверить за {price} ₽",
         "",
         "## Ключи для Яндекс Директа",
@@ -193,6 +221,10 @@ def render_brief(card: PainCard, cluster: PainCluster, payload: dict[str, Any], 
         f"или конверсия ниже {thresholds.min_conversion_visit_to_paid:.2%}, "
         f"или CAC выше {thresholds.max_cac_rub:.0f} ₽.",
         "- Решение принимает владелец по кнопкам в Telegram.",
+        "",
+        "## Пре-мортем",
+        "",
+        "\n".join(f"- {reason}" for reason in _premortem(payload)),
         "",
         "## Юридические флаги",
         "",

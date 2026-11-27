@@ -144,7 +144,9 @@ class ClusterConfig(BaseModel):
     min_samples: int = 2
     cosine_threshold: float = 0.82  # greedy fallback when HDBSCAN is unavailable/too small
     representative_docs: int = 12
-    dedupe_similarity: float = 0.90
+    # e5 embeddings are compressed: at 0.90 distinct marketplace pains were merged
+    # into one card. 0.94 keeps true duplicates while letting new themes through.
+    dedupe_similarity: float = 0.94
     new_signal_min_size: int = 10
     cache_dir: str = "models_cache"
 
@@ -173,13 +175,16 @@ class EnrichConfig(BaseModel):
 
 
 class ScoringWeights(BaseModel):
-    recurrence: float = 0.15
-    money: float = 0.25
-    demand: float = 0.15
-    competition_inv: float = 0.10
-    buildability: float = 0.15
-    niche_fit: float = 0.05
-    economics: float = 0.15
+    recurrence: float = 0.13
+    money: float = 0.22
+    demand: float = 0.14
+    competition_inv: float = 0.09
+    buildability: float = 0.14
+    niche_fit: float = 0.04
+    economics: float = 0.14
+    # "Клин": why this idea wins against the current workaround. Default 0.0 keeps
+    # older configs working; the shipped config sets it to 0.10.
+    wedge: float = 0.0
 
     def normalized(self) -> dict[str, float]:
         raw = self.model_dump()
@@ -188,20 +193,25 @@ class ScoringWeights(BaseModel):
 
 
 class ScoringAssumptions(BaseModel):
-    ctr: float = 0.03
-    paid_conversion: float = 0.02
+    # Conservative, but not so pessimistic that the economics factor is always 0:
+    # 5% CTR and 3% paid conversion on a 990 ₽ B2B tool gives a usable signal.
+    ctr: float = 0.05
+    paid_conversion: float = 0.03
     payback_days: int = 30
-    infra_cost_rub_month: float = 500.0
+    infra_cost_rub_month: float = 300.0
     acquiring_fee: float = 0.03
 
 
 class ScoringConfig(BaseModel):
     weights: ScoringWeights = Field(default_factory=ScoringWeights)
-    default_price_rub: int = 490
+    default_price_rub: int = 990
     assumptions: ScoringAssumptions = Field(default_factory=ScoringAssumptions)
     min_evidence: int = 1
     min_total_for_top: float = 3.0
     min_demand_monthly: int = 100
+    # LLM estimates (source=llm_estimate) are not measurements: their factors are
+    # multiplied by this value so the score stays conservative until real data arrives.
+    estimate_discount: float = 0.6
     # A one-time MVP price outside this range is treated as an LLM mistake (e.g. a loss).
     min_price_hypothesis_rub: int = 100
     max_price_hypothesis_rub: int = 50_000
@@ -212,6 +222,7 @@ class AppConfig(BaseModel):
     collect_cron: str = "0 4 * * *"
     process_cron: str = "0 6 * * *"
     cluster_cron: str = "30 6 * * *"
+    enrich_cron: str = "50 6 * * *"
     score_cron: str = "0 7 * * *"
     journal_cron: str = "30 7 * * *"
     report_cron: str = "0 9 * * 1"

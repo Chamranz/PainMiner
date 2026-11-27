@@ -24,6 +24,14 @@ def test_non_russian_rejected(cfg):
     assert v.label == "reject" and v.reasons == ["lang:other"]
 
 
+def test_latin_heavy_russian_text_kept(cfg):
+    """1C/OData questions are Latin-heavy but Russian: the language gate must not drop them."""
+    text = ("Делаю интеграцию с 1с через OData. Есть регистр AccountingRegister_Хозрасчетный/"
+            "RecordsWithExtDimensions, возвращает odata.metadata и value, но поиск по текстовому полю не работает.")
+    v = HeuristicScorer(cfg.prefilter)(text, kind="question", lang="other")
+    assert "lang:other" not in v.reasons
+
+
 def test_simhash_near_duplicates():
     a = "Подскажите, WB выставил штраф за несоответствие габаритов, как оспорить и вернуть деньги?"
     b = "Подскажите, WB выставил штраф за несоответствие габаритов, как оспорить и вернуть деньги??"

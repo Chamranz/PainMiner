@@ -9,7 +9,7 @@ import structlog
 from painminer.config import AppConfig, get_settings
 from painminer.db.session import get_engine
 from painminer.report.decisions import add_reason, record_decision, record_experiment_decision
-from painminer.report.telegram import TelegramClient, parse_callback_data
+from painminer.report.telegram import REASON_LABELS, TelegramClient, build_reason_keyboard, parse_callback_data
 
 log = structlog.get_logger(__name__)
 
@@ -37,6 +37,11 @@ def _handle_callback(client: TelegramClient, cfg: AppConfig, engine, cq: dict[st
         client.answer_callback_query(cq["id"], "Неизвестная команда")
         return
     kind, target, action = parsed
+    if kind == "reason":
+        ok = add_reason(engine, target, REASON_LABELS.get(action, action))
+        client.answer_callback_query(cq["id"], "Причина сохранена" if ok else "Решение не найдено")
+        client.edit_message_reply_markup(cq["message"]["message_id"])
+        return
     if kind == "decision":
         res = record_decision(engine, target, action)
         if not res.get("ok"):
@@ -49,7 +54,12 @@ def _handle_callback(client: TelegramClient, cfg: AppConfig, engine, cq: dict[st
             text = (f"Принято: делаем «{res['title']}».\nBRIEF: {brief['path']}" if brief.get("ok")
                     else f"Принято, но BRIEF не создан: {brief.get('error')}")
         elif action == "no":
-            text = f"Принято: нет. Причину можно добавить: /reason {target} <текст>"
+            # Ask for a reason right away: it is the only training signal for weights.
+            client.answer_callback_query(cq["id"], "Почему нет?")
+            client.edit_message_reply_markup(cq["message"]["message_id"])
+            client.send_message(f"«{res['title']}» отклонено. Почему?",
+                                reply_markup=build_reason_keyboard(target))
+            return
         else:
             text = f"Отложено: «{res['title']}»."
         client.answer_callback_query(cq["id"], text)
@@ -119,14 +129,19 @@ def run_bot(cfg: AppConfig, *, engine=None) -> None:
         while True:
             for update in client.get_updates(offset, timeout=30):
                 offset = int(update["update_id"]) + 1
-                if "callback_query" in update:
-                    cq = update["callback_query"]
-                    if _allowed((cq.get("from") or {}).get("id"), (cq.get("message") or {}).get("chat", {}).get("id")):
-                        _handle_callback(client, cfg, engine, cq)
-                elif "message" in update:
-                    msg = update["message"]
-                    if _allowed((msg.get("from") or {}).get("id"), (msg.get("chat") or {}).get("id")):
-                        _handle_message(client, cfg, engine, msg)
+                try:
+                    if "callback_query" in update:
+                        cq = update["callback_query"]
+                        if _allowed((cq.get("from") or {}).get("id"),
+                                    (cq.get("message") or {}).get("chat", {}).get("id")):
+                            _handle_callback(client, cfg, engine, cq)
+                    elif "message" in update:
+                        msg = update["message"]
+                        if _allowed((msg.get("from") or {}).get("id"), (msg.get("chat") or {}).get("id")):
+                            _handle_message(client, cfg, engine, msg)
+                except Exception as e:  # noqa: BLE001 - one bad update must not stop the bot
+                    log.warning("bot.update_failed", error=type(e).__name__,
+                                update_id=update.get("update_id"))
     except KeyboardInterrupt:
         log.info("bot.stopped")
     finally:

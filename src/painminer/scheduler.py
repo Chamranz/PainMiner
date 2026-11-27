@@ -18,6 +18,7 @@ log = structlog.get_logger(__name__)
 def run_worker(cfg: AppConfig) -> None:
     from painminer.cluster.run import run_clustering
     from painminer.db.session import get_engine
+    from painminer.enrich.auto import run_auto_enrich
     from painminer.farm.journal import run_journal
     from painminer.farm.rings import retro
     from painminer.pipeline.collect import run_collect
@@ -52,6 +53,14 @@ def run_worker(cfg: AppConfig) -> None:
 
         log.info("job.cluster.done", stats=asyncio.run(go()))
 
+    def enrich_job() -> None:
+        log.info("job.enrich.start")
+        try:
+            stats = run_auto_enrich(cfg, get_engine(), limit=40)
+            log.info("job.enrich.done", stats=stats.as_dict())
+        except Exception as e:  # noqa: BLE001 - enrichment must not stop the scheduler
+            log.warning("job.enrich.failed", error=type(e).__name__)
+
     def score_job() -> None:
         log.info("job.score.start")
         log.info("job.score.done", stats=run_scoring(cfg))
@@ -73,6 +82,8 @@ def run_worker(cfg: AppConfig) -> None:
                   max_instances=1, coalesce=True, misfire_grace_time=3600)
     sched.add_job(cluster_job, CronTrigger.from_crontab(cfg.cluster_cron, timezone=tz), id="cluster",
                   max_instances=1, coalesce=True, misfire_grace_time=3600)
+    sched.add_job(enrich_job, CronTrigger.from_crontab(cfg.enrich_cron, timezone=tz), id="enrich",
+                  max_instances=1, coalesce=True, misfire_grace_time=3600)
     sched.add_job(score_job, CronTrigger.from_crontab(cfg.score_cron, timezone=tz), id="score",
                   max_instances=1, coalesce=True, misfire_grace_time=3600)
     sched.add_job(journal_job, CronTrigger.from_crontab(cfg.journal_cron, timezone=tz), id="journal",
@@ -83,6 +94,6 @@ def run_worker(cfg: AppConfig) -> None:
                   max_instances=1, coalesce=True, misfire_grace_time=3600)
     sched.add_job(purge_expired, CronTrigger(hour=3, minute=30, timezone=tz), id="purge", max_instances=1)
     log.info("worker.started", metrics_port=cfg.metrics_port, collect_cron=cfg.collect_cron,
-             process_cron=cfg.process_cron, cluster_cron=cfg.cluster_cron, score_cron=cfg.score_cron,
-             journal_cron=cfg.journal_cron, report_cron=cfg.report_cron)
+             process_cron=cfg.process_cron, cluster_cron=cfg.cluster_cron, enrich_cron=cfg.enrich_cron,
+             score_cron=cfg.score_cron, journal_cron=cfg.journal_cron, report_cron=cfg.report_cron)
     sched.start()
