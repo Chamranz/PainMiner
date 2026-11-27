@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import structlog
@@ -128,7 +129,12 @@ def run_bot(cfg: AppConfig, *, engine=None) -> None:
     log.info("bot.started")
     try:
         while True:
-            for update in client.get_updates(offset, timeout=30):
+            updates = client.get_updates(offset, timeout=30)
+            if not updates:
+                # A failed poll (bad proxy, 409 conflict) returns instantly; without a
+                # pause this becomes a hot loop that hammers the Bot API.
+                time.sleep(1.0)
+            for update in updates:
                 offset = int(update["update_id"]) + 1
                 try:
                     if "callback_query" in update:

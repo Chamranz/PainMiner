@@ -11,6 +11,8 @@
   [`send_report()`](src/painminer/report/telegram.py:188) и [`run_bot()`](src/painminer/bot.py:117)
   берут значение из `TELEGRAM_PROXY`.
 - `tg-discover` использует тот же прокси, что и остальной Telegram-трафик.
+- Ошибки Bot API логируются со статусом и телом ответа (`telegram.call_failed`),
+  а неудачный long poll больше не крутится в горячем цикле: пауза 1 с между попытками.
 
 ## Idea Quality v2: честный скоринг и структурированная идея (2026-11-26)
 

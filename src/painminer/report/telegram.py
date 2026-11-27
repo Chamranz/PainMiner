@@ -150,9 +150,16 @@ class TelegramClient:
             resp = self._http.post(f"{self.base_url}/bot{self.token}/{method}", json=payload)
             resp.raise_for_status()
             data = resp.json()
+            if not data.get("ok"):
+                log.warning("telegram.api_error", method=method,
+                            description=str(data.get("description") or "")[:300],
+                            error_code=data.get("error_code"))
             return data if data.get("ok") else None
         except Exception as e:  # noqa: BLE001 - delivery failures are logged, not fatal
-            log.warning("telegram.call_failed", method=method, error=type(e).__name__)
+            response = getattr(e, "response", None)
+            log.warning("telegram.call_failed", method=method, error=type(e).__name__,
+                        status=getattr(response, "status_code", None),
+                        body=(getattr(response, "text", "") or "")[:300])
             return None
 
     def send_message(self, text: str, *, reply_markup: dict[str, Any] | None = None,
