@@ -14,6 +14,23 @@
 - Ошибки Bot API логируются со статусом и телом ответа (`telegram.call_failed`),
   а неудачный long poll больше не крутится в горячем цикле: пауза 1 с между попытками.
 
+## Исправления после первого прогона (2026-11-27)
+
+- **Ложный стоппер:** правило `finance` больше не срабатывает на «кредит»/«ипотеку» в
+  контексте (займ селлера, страховка товара). Оно ищет финансовый *продукт*, а проверка
+  идёт по `title`/`one_action`/`summary`/`job`, а не по `mvp_hypothesis`/`obstacles`/`workarounds`.
+- **Бот и БД:** `bot` переведён с `network_mode: host` на общую сеть compose и
+  `postgres:5432`, как у `worker`; это устраняет `OperationalError` при `/report`.
+- **Диагностика бота:** команда `/ping`, `log.exception` для `bot.update_failed` и
+  сообщение «Отчёт не собран» в чат вместо молчаливого падения.
+- **Сбор:** логи `collect.start` и `collector.start`, чтобы холодный backfill не выглядел
+  зависшим.
+- **Память эмбеддера:** [`FastEmbedder.embed()`](src/painminer/cluster/embed.py:66) передаёт
+  `cluster.batch_size` в fastembed. Раньше брался дефолт 256, и на VM с 3–4 ГБ RAM
+  процесс уходил в OOM/swap; теперь батч настраивается (по умолчанию 8).
+- **Замена эмбеддингов:** [`store_embeddings()`](src/painminer/cluster/embed.py:120) делает
+  upsert, поэтому переход с `hashing-v1` на fastembed действительно заменяет векторы.
+
 ## Idea Quality v2: честный скоринг и структурированная идея (2026-11-26)
 
 План: [plans/idea-quality-v2.md](plans/idea-quality-v2.md).

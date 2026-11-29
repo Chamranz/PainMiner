@@ -138,7 +138,8 @@ prefilter:
 cluster:
   embedding_model: "intfloat/multilingual-e5-large"
   embedding_dim: 1024
-  batch_size: 32
+  # fastembed passes this to ONNX; 32-256 spikes memory on a 3-4 GB VM and can OOM.
+  batch_size: 8
   max_text_chars: 1500
   min_cluster_size: 5
   min_samples: 2

@@ -53,12 +53,11 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
-    # Telegram API is often unreachable from the Docker bridge (IPv6/route/VPN).
-    # Host networking lets the bot use the same route as the host.
-    network_mode: host
+    # Telegram goes through TELEGRAM_PROXY, so host networking is no longer needed.
+    # Bridge + the compose network means the same DB path as the worker: postgres:5432.
     environment:
-      POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: "55433"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
       PAINMINER_BUSINESS_DIR: /business
     depends_on:
       postgres:

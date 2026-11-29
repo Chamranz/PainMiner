@@ -70,10 +70,18 @@ class FastEmbedder:
             self._load()
         # E5-family models expect the "passage: " prefix for documents.
         prefixed = [f"passage: {t}" for t in texts]
+        log.info("embed.start", texts=len(prefixed), batch_size=self.cfg.batch_size,
+                 model=self.model_name)
         try:
-            vectors = np.asarray(list(self._model.embed(prefixed)), dtype=np.float32)  # type: ignore[union-attr]
+            # fastembed defaults to batch_size=256, which on a 3-4 GB VM spikes memory
+            # and can OOM-kill the worker. The batch is a config knob for that reason.
+            vectors = np.asarray(
+                list(self._model.embed(prefixed, batch_size=self.cfg.batch_size)),  # type: ignore[union-attr]
+                dtype=np.float32,
+            )
         except Exception as e:  # noqa: BLE001
             raise EmbeddingUnavailable(f"embedding failed: {type(e).__name__}: {e}") from e
+        log.info("embed.done", texts=len(prefixed), vectors=len(vectors))
         if vectors.ndim != 2 or vectors.shape[1] != self.dim:
             raise EmbeddingUnavailable(
                 f"model {self.model_name} returned dim {vectors.shape[1] if vectors.ndim == 2 else '?'}, "
@@ -123,5 +131,13 @@ def store_embeddings(engine: Engine, model: str, dim: int, vectors: dict[int, np
     rows = [{"document_id": doc_id, "model": model, "dim": dim, "vector": vec.tolist()}
             for doc_id, vec in vectors.items()]
     with session_scope(engine) as s:
-        s.execute(insert(Embedding).values(rows).on_conflict_do_nothing(index_elements=["document_id"]))
+        stmt = insert(Embedding).values(rows)
+        # One row per document. A new embedder must replace the old vector: otherwise
+        # switching from the hashing fallback to fastembed silently keeps hashes forever.
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["document_id"],
+            set_={"model": stmt.excluded.model, "dim": stmt.excluded.dim,
+                  "vector": stmt.excluded.vector},
+        )
+        s.execute(stmt)
     return len(rows)

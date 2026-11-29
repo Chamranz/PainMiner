@@ -65,8 +65,12 @@ def score_card(*, payload: dict[str, Any], cluster_meta: dict[str, Any], money: 
     scores = {k: round(v.score, 2) for k, v in factors.items()}
     total = round(sum(active_weights.get(k, 0.0) * scores[k] for k in scores) / total_weight, 2)
 
+    # Rule stoppers look at the product description, not at context fields. An MVP
+    # hypothesis may legitimately mention a loan, insurance or a court while the
+    # product itself is a calculator for sellers; only title/action/summary/job
+    # decide whether the *product* is regulated.
     texts = [str(payload.get(k) or "") for k in
-             ("title", "summary", "job", "mvp_hypothesis", "obstacles", "workarounds")]
+             ("title", "one_action", "summary", "job")]
     stoppers = check_stoppers(texts, payload.get("stoppers") or [])
     price = payload.get("price_hypothesis_rub") or money.median_price_rub or cfg.default_price_rub
     # An LLM may mistake a loss (e.g. 200 000 ₽) for a one-time product price.

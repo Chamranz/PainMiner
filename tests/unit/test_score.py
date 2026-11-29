@@ -154,8 +154,17 @@ def test_stoppers_do_not_match_seller_pains():
         "страховка товара при доставке не покрывает ущерб",
         "инвестиции в закупку товара не окупаются",
         "судьба заказа неизвестна",
+        "калькулятор упущенной выгоды и стоимости обслуживания кредита",
+        "ипотека продавца выросла после смены ставки",
     ]
     assert check_stoppers(texts) == []
+
+
+def test_stoppers_still_block_financial_products():
+    codes = {s.code for s in check_stoppers(["сервис подбора кредитов и кредитный брокер"])}
+    assert "finance" in codes
+    codes = {s.code for s in check_stoppers(["ипотечный брокер для самозанятых"])}
+    assert "finance" in codes
 
 
 def test_stoppers_drop_stale_rule_codes_on_rescoring():

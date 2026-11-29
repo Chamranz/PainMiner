@@ -2,8 +2,9 @@ import numpy as np
 
 from painminer.cluster.core import centroid, cluster_vectors, greedy_cluster, representative_indices
 from painminer.cluster.dedupe import HistoryItem, find_duplicate
-from painminer.cluster.embed import HashingEmbedder, normalize
+from painminer.cluster.embed import FastEmbedder, HashingEmbedder, normalize
 from painminer.cluster.name import fallback_cluster_out
+from painminer.config import ClusterConfig
 
 
 def test_hashing_embedder_is_stable_and_normalized():
@@ -17,6 +18,21 @@ def test_hashing_embedder_is_stable_and_normalized():
 def test_normalize_handles_zero_vectors():
     out = normalize(np.zeros((1, 4), dtype=np.float32))
     assert np.allclose(out, 0.0)
+
+
+def test_fast_embedder_passes_batch_size_from_config():
+    seen = {}
+
+    class FakeModel:
+        def embed(self, texts, batch_size=None, **_):
+            seen["batch_size"] = batch_size
+            return [np.ones(4, dtype=np.float32) for _ in texts]
+
+    emb = FastEmbedder(ClusterConfig(embedding_model="fake", embedding_dim=4, batch_size=7))
+    emb._model = FakeModel()
+    out = emb.embed(["боль", "штраф"])
+    assert seen["batch_size"] == 7
+    assert out.shape == (2, 4)
 
 
 def test_cluster_vectors_finds_two_groups():
